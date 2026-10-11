@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { storeClient } from "@/lib/store-client";
 import { GOVERNORATES } from "@/lib/cart";
 import { StatusBadge, normStatus } from "@/lib/order-status";
 import { CURRENCY } from "@/config";
@@ -79,15 +80,15 @@ function Profile({ session }: { session: Session }) {
   const [saved, setSaved] = useState("");
   const load = async () => {
     const [{ data: prof }, { data: ord }] = await Promise.all([
-      supabase.from("profiles").select("full_name,phone,governorate,address").eq("id", uid).maybeSingle(),
-      supabase.from("orders").select("order_code,status,total,created_at").eq("user_id", uid).order("created_at", { ascending: false }),
+      storeClient.from("profiles").select("full_name,phone,governorate,address").eq("id", uid).maybeSingle(),
+      storeClient.from("orders").select("order_code,status,total,created_at").eq("user_id", uid).order("created_at", { ascending: false }),
     ]);
     if (prof) setP({ full_name: prof.full_name ?? "", phone: prof.phone ?? "", governorate: prof.governorate ?? "", address: prof.address ?? "" });
-    setOrders((ord as Order[]) ?? []);
+    setOrders(ord ?? []);
   };
   useEffect(() => { void load(); }, [uid]);
   const save = async () => {
-    const { error } = await supabase.from("profiles").upsert({ id: uid, ...p, updated_at: new Date().toISOString() });
+    const { error } = await storeClient.from("profiles").upsert({ id: uid, ...p, updated_at: new Date().toISOString() });
     setSaved(error ? "Couldn't save, try again." : "Saved ✓");
     setTimeout(() => setSaved(""), 2000);
   };
