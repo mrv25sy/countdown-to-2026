@@ -45,7 +45,7 @@ export function DropsCarousel() {
                   if (selected !== index) { event.preventDefault(); api?.scrollTo(index); }
                 }} draggable={false}>
                   <img src={drop.cover} alt={drop.name} loading="lazy" width={768} height={960} draggable={false} className="drops-cover" />
-                  {drop.endsAt && <span className="drops-timer">{dropClosed(drop, now) ? "Closed" : `Closes in ${left(drop, now)}`}</span>}
+                  {drop.endsAt && <span className="drops-timer" suppressHydrationWarning>{dropClosed(drop, now) ? "Closed" : `Closes in ${left(drop, now)}`}</span>}
                   <div className="drops-card-caption">
                     <h3 className="font-display text-xl font-semibold uppercase md:text-3xl">{drop.name}</h3>
                     <p className="mt-2 text-xs md:text-sm">{drop.tagline}</p>
