@@ -8,6 +8,7 @@ const loadHistory = (): PastOrder[] => { try { return JSON.parse(localStorage.ge
 const saveHistory = (h: PastOrder[]) => localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(0, 50)));
 import { bundles, getProduct, loadCatalog } from "@/data/products";
 import { supabase } from "@/integrations/supabase/client";
+import { storeClient } from "@/lib/store-client";
 import { normStatus } from "@/lib/order-status";
 import {
   cart, GOVERNORATES, initCart, lineTotal, loadCustomer, saveCustomer, useCart,
@@ -67,7 +68,7 @@ export function CartDrawer() {
     (async () => {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return;
-      const { data: p } = await supabase.from("profiles").select("full_name,phone,governorate,address").eq("id", u.user.id).maybeSingle();
+      const { data: p } = await storeClient.from("profiles").select("full_name,phone,governorate,address").eq("id", u.user.id).maybeSingle();
       if (p) setForm((f) => ({ ...f, name: f.name || p.full_name || "", phone: f.phone || p.phone || "", governorate: f.governorate || p.governorate || "", address: f.address || p.address || "" }));
     })();
   }, []);
@@ -155,7 +156,7 @@ export function CartDrawer() {
     const id = `#VC-${Math.floor(1000 + Math.random() * 9000)}`;
     const items = s.lines.map((l) => l.kind === "bundle" ? `${bundles.find((b) => b.id === l.bundleId)?.name ?? "Bundle"} × ${l.qty}` : `${getProduct(l.pieces[0]?.productId ?? "")?.name} (${l.pieces[0]?.size}) × ${l.qty}`);
     const { data: authUser } = await supabase.auth.getUser();
-    const { error } = await supabase.from("orders").insert({
+    const { error } = await storeClient.from("orders").insert({
       user_id: authUser.user?.id ?? null,
       order_code: id, status: "Pending", name: form.name.trim(), phone: form.phone.trim(), governorate: form.governorate,
       address: form.address.trim(), notes: form.notes.trim() || null, total: subtotal,
