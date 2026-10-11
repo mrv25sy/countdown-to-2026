@@ -2,8 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cart } from "@/lib/cart";
 import { CURRENCY, DROP_ACTIVE, ORDERING_ENABLED, INSTAGRAM_URL, WHATSAPP_CHANNEL_URL } from "@/config";
-import { drops, bundles, getProduct, products, singleCategories, onSale, finalPrice, type Product } from "@/data/products";
+import { visibleDrops, customSections, sectionAnchor, bundles, getProduct, products, singleCategories, onSale, finalPrice, type Product } from "@/data/products";
 import { DropsCarousel } from "./DropsCarousel";
+import { RatingStars } from "./RatingStars";
+import crewBanner from "@/assets/vice-crew-banner.jpg";
 
 const price = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: CURRENCY, maximumFractionDigits: 0 }).format(n);
 
@@ -61,6 +63,7 @@ export function ProductCard({ p }: { p: Product }) {
           <h3 className="min-w-0 break-words text-sm font-medium uppercase tracking-wide"><Link to="/product/$id" params={{ id: p.id }} className="hover:text-primary">{p.name}</Link></h3>
           <PriceTag p={p} className="shrink-0 text-sm" />
         </div>
+        <RatingStars productId={p.id} compact />
         <div className="flex gap-1.5">
           {p.colors.map((c) => <span key={c.name} title={c.name} className="h-3.5 w-3.5 rounded-full border border-border" style={{ background: c.hex }} />)}
         </div>
@@ -87,7 +90,7 @@ const wrap = "mx-auto max-w-7xl px-5 py-20 md:py-28";
 const grid = "grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4";
 
 export function DropsSection() {
-  if (!DROP_ACTIVE || drops.length === 0) return null;
+  if (!DROP_ACTIVE || visibleDrops().length === 0) return null;
   return (
     <section id="drops" className={wrap}>
       <FadeUp>
@@ -100,18 +103,34 @@ export function DropsSection() {
 
 /** Custom sections created from the dashboard: products whose type is "section:<Name>". */
 export function CustomSections() {
-  const names = [...new Set(products.filter((p) => p.type.startsWith("section:") && p.type.length > 8).map((p) => p.type.slice(8)))];
+  const fromProducts = products.filter((p) => p.type.startsWith("section:") && p.type.length > 8).map((p) => p.type.slice(8));
+  const names = [...new Set([...customSections.map((s) => s.name), ...fromProducts])];
   return (
     <>
       {names.map((n) => (
-        <section key={n} className={wrap}>
+        <section key={n} id={sectionAnchor(n)} className={wrap}>
           <FadeUp>
             <SectionHead title={n} />
-            <div className={grid}>{products.filter((p) => p.type === `section:${n}`).map((p) => <ProductCard key={p.id} p={p} />)}</div>
+            {products.some((p) => p.type === `section:${n}`)
+              ? <div className={grid}>{products.filter((p) => p.type === `section:${n}`).map((p) => <ProductCard key={p.id} p={p} />)}</div>
+              : <p className="text-sm text-muted-foreground">New pieces coming soon.</p>}
           </FadeUp>
         </section>
       ))}
     </>
+  );
+}
+
+export function CrewBanner() {
+  return (
+    <section className="mx-auto max-w-7xl px-5">
+      <FadeUp>
+        <figure className="relative overflow-hidden border border-border">
+          <img src={crewBanner} alt="Two men and a woman wearing black Vice t-shirts on a city street" loading="lazy" width={1920} height={710} className="aspect-[2.7/1] w-full object-cover" />
+          <figcaption className="absolute bottom-4 left-4 bg-primary px-3 py-2 font-display text-xs font-semibold uppercase tracking-[.2em] text-primary-foreground md:bottom-6 md:left-6 md:text-sm">Wear the crew</figcaption>
+        </figure>
+      </FadeUp>
+    </section>
   );
 }
 

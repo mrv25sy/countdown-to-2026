@@ -5,15 +5,22 @@ import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { ORDERING_ENABLED } from "@/config";
 import { cart, cartCount, useCart } from "@/lib/cart";
+import { customSections, sectionAnchor, useCatalogVersion } from "@/data/products";
 
 type NavItem = { label: string; to: "/shop" | "/"; search?: { filter: string }; hash?: string };
 export const NAV_LINKS: NavItem[] = [
   { label: "Drops", to: "/shop", search: { filter: "drops" } },
   { label: "Singles", to: "/shop", search: { filter: "singles" } },
+  { label: "Bundles", to: "/", hash: "fit" },
 ];
+const useNavLinks = (): NavItem[] => {
+  useCatalogVersion();
+  return [...NAV_LINKS, ...customSections.filter((s) => s.showInNav).map((s) => ({ label: s.name, to: "/" as const, hash: sectionAnchor(s.name) }))];
+};
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
+  const links = useNavLinks();
   const count = cartCount(useCart().lines);
   const isAdmin = useRouterState({ select: (s) => s.location.pathname.startsWith("/admin") });
   return (
@@ -21,7 +28,7 @@ export function Navbar() {
       <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:px-8">
         <Link to="/" aria-label="Vice home"><Logo className="h-10 w-10" /></Link>
         <ul className="hidden gap-10 md:flex">
-          {NAV_LINKS.map((l) => (
+          {links.map((l) => (
              <li key={l.label}><Link to={l.to} search={l.search ?? {}} hash={l.hash ?? ""} className="nav-link">{l.label}</Link></li>
           ))}
         </ul>
@@ -41,7 +48,7 @@ export function Navbar() {
       </nav>
       {open && (
         <ul className="flex flex-col gap-1 border-t border-border px-5 py-6 md:hidden">
-          {NAV_LINKS.map((l) => (
+          {links.map((l) => (
             <li key={l.label}>
                <Link to={l.to} search={l.search ?? {}} hash={l.hash ?? ""} onClick={() => setOpen(false)} className="block py-3 font-display text-lg font-semibold uppercase tracking-wider">{l.label}</Link>
             </li>

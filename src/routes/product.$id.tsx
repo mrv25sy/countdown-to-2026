@@ -4,6 +4,7 @@ import { CURRENCY, INSTAGRAM_URL, ORDERING_ENABLED, WHATSAPP_CHANNEL_URL } from 
 import { cart } from "@/lib/cart";
 import { getProduct, loadCatalog, onSale, products } from "@/data/products";
 import { PriceTag, ProductCard } from "@/components/site/Sections";
+import { RatingStars } from "@/components/site/RatingStars";
 import { NotFoundView } from "@/components/site/NotFoundView";
 
 const price = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: CURRENCY, maximumFractionDigits: 0 }).format(n);
@@ -85,6 +86,7 @@ function ProductView() {
             {p.dropName && <p className="nav-link mb-2 text-primary">{p.dropName}</p>}
             <h1 className="font-display text-3xl font-semibold uppercase tracking-tight md:text-5xl">{p.name}</h1>
             <p className="mt-3 text-xl"><PriceTag p={p} /></p>
+            <div className="mt-3"><RatingStars productId={p.id} /></div>
             {p.description && <p className="mt-5 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{p.description}</p>}
             {p.details && p.details.length > 0 && (
               <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 border-t border-border pt-4 text-sm">
