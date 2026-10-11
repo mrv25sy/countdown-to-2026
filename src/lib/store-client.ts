@@ -31,6 +31,12 @@ export type StoreDatabase = Omit<Database, "public"> & {
         Update: Partial<ProfileRow>;
         Relationships: [];
       };
+      product_ratings: {
+        Row: { product_id: string; user_id: string; stars: number; created_at: string; updated_at: string };
+        Insert: { product_id: string; user_id: string; stars: number };
+        Update: { stars?: number };
+        Relationships: [];
+      };
       store_settings: {
         Row: SettingsRow;
         Insert: Pick<SettingsRow, "key" | "value"> & Partial<Pick<SettingsRow, "updated_at">>;

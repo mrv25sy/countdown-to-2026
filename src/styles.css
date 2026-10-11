@@ -207,6 +207,12 @@
 .drops-card-link { display: block; position: relative; aspect-ratio: 4/5; color: var(--drop-caption-foreground); }
 .drops-card-link:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
 .drops-cover { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.drops-card.is-closed .drops-cover { filter: blur(10px) grayscale(.6); transform: scale(1.08); }
+.drops-timer { position: absolute; top: .75rem; left: .75rem; z-index: 2; background: var(--primary); color: var(--primary-foreground); padding: .3rem .55rem; font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.drops-card-link { position: relative; }
+.stars { display: inline-flex; gap: 2px; }
+.stars button { color: var(--muted-foreground); line-height: 1; }
+.stars .on { color: var(--primary); }
 .drops-card-caption { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 24px; background: var(--drop-caption-overlay); }
 .drops-card-caption h3, .drops-card-caption p { overflow-wrap: anywhere; letter-spacing: 0; }
 .drops-card-caption p { opacity: .8; }
