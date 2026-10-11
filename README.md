@@ -1,12 +1,12 @@
-# Countdown to 2026
+# Pixel Perfect Snapshot
 
-create a progress bar to end 2026
+Implement exactly the screenshot and nothing else
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/991ace50-37ec-4da2-a8da-581ca6b5a2f5).
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/82ce3465-9f99-47aa-aa86-d8a40030f75f).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.
