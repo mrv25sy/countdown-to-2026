@@ -2,10 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cart } from "@/lib/cart";
 import { CURRENCY, DROP_ACTIVE, ORDERING_ENABLED, INSTAGRAM_URL, WHATSAPP_CHANNEL_URL } from "@/config";
-import { visibleDrops, customSections, sectionAnchor, bundles, getProduct, products, singleCategories, onSale, finalPrice, type Product } from "@/data/products";
+import { visibleDrops, customSections, banners, resolveImage, sectionAnchor, bundles, getProduct, products, singleCategories, onSale, finalPrice, type Product } from "@/data/products";
 import { DropsCarousel } from "./DropsCarousel";
 import { RatingStars } from "./RatingStars";
-import crewBanner from "@/assets/vice-crew-banner.jpg";
 
 const price = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: CURRENCY, maximumFractionDigits: 0 }).format(n);
 
@@ -122,14 +121,28 @@ export function CustomSections() {
 }
 
 export function CrewBanner() {
+  const list = banners.map(resolveImage).filter(Boolean);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (list.length < 2) return;
+    const t = setInterval(() => setI((n) => (n + 1) % list.length), 5000);
+    return () => clearInterval(t);
+  }, [list.length]);
+  if (list.length === 0) return null;
   return (
-    <section className="mx-auto max-w-7xl px-5">
-      <FadeUp>
-        <figure className="relative overflow-hidden border border-border">
-          <img src={crewBanner} alt="Two men and a woman wearing black Vice t-shirts on a city street" loading="lazy" width={1920} height={710} className="aspect-[2.7/1] w-full object-cover" />
-          <figcaption className="absolute bottom-4 left-4 bg-primary px-3 py-2 font-display text-xs font-semibold uppercase tracking-[.2em] text-primary-foreground md:bottom-6 md:left-6 md:text-sm">Wear the crew</figcaption>
-        </figure>
-      </FadeUp>
+    <section className="relative w-full overflow-hidden" aria-label="Vice lookbook">
+      <div className="flex transition-transform duration-700 ease-out" style={{ transform: `translateX(-${(i % list.length) * 100}%)` }}>
+        {list.map((src, k) => (
+          <img key={k} src={src} alt="Vice crew wearing Vice t-shirts" loading={k === 0 ? "eager" : "lazy"} width={1920} height={710} className="aspect-[2.7/1] w-full shrink-0 object-cover" />
+        ))}
+      </div>
+      {list.length > 1 && (
+        <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-2">
+          {list.map((_, k) => (
+            <button key={k} type="button" aria-label={`Photo ${k + 1}`} onClick={() => setI(k)} className={`h-1.5 w-6 transition-colors ${k === i % list.length ? "bg-primary" : "bg-foreground/40"}`} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
