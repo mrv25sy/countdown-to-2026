@@ -149,3 +149,50 @@ export function SectionsTab() {
     </div>
   );
 }
+
+export function BannersTab() {
+  const [list, setList] = useState<string[] | null>(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    storeClient.from("store_settings").select("value").eq("key", "banners_json").maybeSingle().then(({ data }) => {
+      try { setList(data?.value != null ? (JSON.parse(data.value) as string[]) : ["asset:crew"]); } catch { setList(["asset:crew"]); }
+    });
+  }, []);
+  if (!list) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  const save = async (next: string[]) => { setBusy(true); setList(next); setMsg((await writeSetting("banners_json", next)) || "Saved."); setBusy(false); };
+  const upload = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy(true);
+    const added: string[] = [];
+    for (const f of Array.from(files)) {
+      const path = `banners/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${f.name.split(".").pop()}`;
+      const up = await supabase.storage.from("product-images").upload(path, f, { contentType: f.type });
+      if (up.error) { setMsg(up.error.message); continue; }
+      const { data } = await supabase.storage.from("product-images").createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+      if (data?.signedUrl) added.push(data.signedUrl);
+    }
+    await save([...list, ...added]);
+  };
+  const move = (i: number, d: number) => { const n = [...list]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j]!, n[i]!]; save(n); };
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">Full-width photos shown between Drops and Singles. More than one photo slides every 5 seconds. Remove all photos to hide the section. Best size: wide banner (about 2.7 : 1).</p>
+      <label className="btn btn-primary inline-flex cursor-pointer">+ Add photos<input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => upload(e.target.files)} /></label>
+      {list.length === 0 && <p className="text-sm text-muted-foreground">No photos — the banner section is hidden on the website.</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {list.map((src, i) => (
+          <div key={src + i} className="glass border border-border p-2">
+            <img src={resolveImage(src)} alt="" className="aspect-[2.7/1] w-full object-cover" />
+            <div className="mt-2 flex gap-2">
+              <button className="btn btn-ghost h-8 px-2 text-[10px]" onClick={() => move(i, -1)}>↑</button>
+              <button className="btn btn-ghost h-8 px-2 text-[10px]" onClick={() => move(i, 1)}>↓</button>
+              <button className="btn btn-ghost ml-auto h-8 px-3 text-[10px]" onClick={() => confirm("Remove this photo?") && save(list.filter((_, j) => j !== i))}>Remove</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {msg && <p className="text-sm text-primary">{msg}</p>}
+    </div>
+  );
+}
