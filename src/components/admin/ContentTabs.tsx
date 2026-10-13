@@ -123,6 +123,7 @@ export function SectionsTab() {
   if (!list) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const save = async (next: CustomSection[]) => { setList(next); setMsg((await writeSetting("sections_json", next)) || "Saved."); };
   const move = (i: number, d: number) => { const n = [...list]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j]!, n[i]!]; save(n); };
+  const upd = (i: number, patch: Partial<CustomSection>) => { setMsg(""); setList(list.map((x, j) => (j === i ? { ...x, ...patch } : x))); };
 
   return (
     <div className="space-y-4">
@@ -140,8 +141,16 @@ export function SectionsTab() {
             <button type="button" className="btn btn-ghost h-8 px-2 text-[10px]" onClick={() => move(i, 1)}>↓</button>
             <button type="button" className="btn btn-ghost h-8 px-3 text-[10px]" onClick={() => confirm(`Remove section ${s.name}?`) && save(list.filter((_, j) => j !== i))}>Remove</button>
           </summary>
-          <div className="mt-4">
-            <ProductPicker rows={rows} isIn={(p) => p.type === `section:${s.name}`} onToggle={async (p, on) => { await assign(p, on, { section: s.name }); await load(); await loadCatalog(true); }} />
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div><label className={label}>Small top label (optional)</label><input className={input} value={s.eyebrow ?? ""} placeholder="e.g. Limited" onChange={(e) => upd(i, { eyebrow: e.target.value })} /></div>
+            <div><label className={label}>Title shown on website</label><input className={input} value={s.title ?? ""} placeholder={s.name} onChange={(e) => upd(i, { title: e.target.value })} /></div>
+            <div className="md:col-span-2"><label className={label}>Description (optional, can be long)</label>
+              <textarea className={`${input} h-auto min-h-28 py-2`} value={s.description ?? ""} placeholder="Tell customers about this section…" onChange={(e) => upd(i, { description: e.target.value })} />
+            </div>
+            <div className="md:col-span-2"><label className={label}>Products in this section (tick to add)</label>
+              <ProductPicker rows={rows} isIn={(p) => p.type === `section:${s.name}`} onToggle={async (p, on) => { await assign(p, on, { section: s.name }); await load(); await loadCatalog(true); }} />
+            </div>
+            <button type="button" className="btn btn-primary md:col-span-2" onClick={() => save(list)}>Save section</button>
           </div>
         </details>
       ))}
