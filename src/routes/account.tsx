@@ -6,7 +6,6 @@ import { storeClient } from "@/lib/store-client";
 import { GOVERNORATES } from "@/lib/cart";
 import { StatusBadge, normStatus } from "@/lib/order-status";
 import { CURRENCY } from "@/config";
-import { Inbox } from "@/components/site/Inbox";
 
 export const Route = createFileRoute("/account")({
   ssr: false,
