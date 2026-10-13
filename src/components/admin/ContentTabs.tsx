@@ -163,6 +163,7 @@ export function BannersTab() {
   const [list, setList] = useState<string[] | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
   useEffect(() => {
     storeClient.from("store_settings").select("value").eq("key", "banners_json").maybeSingle().then(({ data }) => {
       try { setList(data?.value != null ? (JSON.parse(data.value) as string[]) : ["asset:crew"]); } catch { setList(["asset:crew"]); }
