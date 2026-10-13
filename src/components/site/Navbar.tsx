@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
+import { InboxButton } from "./InboxButton";
 import { ORDERING_ENABLED } from "@/config";
 import { cart, cartCount, useCart } from "@/lib/cart";
 import { customSections, sectionAnchor, useCatalogVersion } from "@/data/products";
@@ -35,6 +36,7 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           {!isAdmin && <Link to="/account" aria-label="My account" className="p-2 text-foreground"><User size={22} strokeWidth={1.6} /></Link>}
+          {!isAdmin && <InboxButton />}
           {ORDERING_ENABLED && !isAdmin && <button onClick={cart.open} aria-label={`Cart, ${count} items`} className="relative p-2 text-foreground">
             <ShoppingCart size={22} strokeWidth={1.6} />
             <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center bg-primary px-1 text-[10px] font-semibold text-primary-foreground">{count}</span>

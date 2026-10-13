@@ -6,7 +6,6 @@ import { storeClient } from "@/lib/store-client";
 import { GOVERNORATES } from "@/lib/cart";
 import { StatusBadge, normStatus } from "@/lib/order-status";
 import { CURRENCY } from "@/config";
-import { Inbox } from "@/components/site/Inbox";
 
 export const Route = createFileRoute("/account")({
   ssr: false,
@@ -47,20 +46,34 @@ function AuthForm() {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setMsg("");
-    const { error } = mode === "in"
-      ? await supabase.auth.signInWithPassword({ email, password: pw })
-      : await supabase.auth.signUp({ email, password: pw, options: { emailRedirectTo: `${window.location.origin}/account` } });
+    if (mode === "in") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
+      setBusy(false);
+      if (error) setMsg(error.message);
+      return;
+    }
+    const { data, error } = await supabase.auth.signUp({
+      email, password: pw,
+      options: { emailRedirectTo: `${window.location.origin}/account`, data: { full_name: name.trim(), phone: phone.trim() } },
+    });
+    if (!error && data.session && data.user) {
+      await storeClient.from("profiles").upsert({ id: data.user.id, full_name: name.trim() || null, phone: phone.trim() || null, updated_at: new Date().toISOString() }, { onConflict: "id" });
+    }
     setBusy(false);
     if (error) return setMsg(error.message);
-    if (mode === "up") setMsg("Account created. Check your email to confirm it, then sign in.");
+    if (!data.session) setMsg("Account created. Check your email to confirm it, then sign in — your name and phone will be saved.");
   };
   return (
     <form onSubmit={submit} className="space-y-4 border border-border p-6">
       <h1 className="font-display text-3xl font-bold uppercase">{mode === "in" ? "Sign in" : "Create account"}</h1>
+      {mode === "up" && <input className={input} required placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} />}
+      {mode === "up" && <input className={input} type="tel" placeholder="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} />}
       <input className={input} type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
       <input className={input} type="password" required minLength={6} placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} />
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
@@ -85,14 +98,25 @@ function Profile({ session }: { session: Session }) {
       storeClient.from("profiles").select("full_name,phone,governorate,address,avatar_url").eq("id", uid).maybeSingle(),
       storeClient.from("orders").select("order_code,status,total,created_at").eq("user_id", uid).order("created_at", { ascending: false }),
     ]);
-    if (prof) setP({ full_name: prof.full_name ?? "", phone: prof.phone ?? "", governorate: prof.governorate ?? "", address: prof.address ?? "", avatar_url: prof.avatar_url ?? "" });
+    const meta = (session.user.user_metadata ?? {}) as { full_name?: string; phone?: string };
+    if (prof) setP({ full_name: prof.full_name || meta.full_name || "", phone: prof.phone || meta.phone || "", governorate: prof.governorate ?? "", address: prof.address ?? "", avatar_url: prof.avatar_url ?? "" });
+    else if (meta.full_name || meta.phone) {
+      // First sign-in after sign-up: store the name/phone given at registration.
+      const first = { full_name: meta.full_name ?? "", phone: meta.phone ?? "", governorate: "", address: "", avatar_url: "" };
+      setP(first);
+      void save(first, true);
+    }
     setOrders(ord ?? []);
   };
   useEffect(() => { void load(); }, [uid]);
-  const save = async (next = p) => {
-    const { error } = await storeClient.from("profiles").upsert({ id: uid, ...next, avatar_url: next.avatar_url || null, updated_at: new Date().toISOString() });
-    setSaved(error ? "Couldn't save, try again." : "Saved ✓");
-    setTimeout(() => setSaved(""), 2000);
+  const save = async (next = p, quiet = false) => {
+    const row = { id: uid, full_name: next.full_name.trim() || null, phone: next.phone.trim() || null, governorate: next.governorate || null, address: next.address.trim() || null, updated_at: new Date().toISOString() };
+    let { error } = await storeClient.from("profiles").upsert({ ...row, avatar_url: next.avatar_url || null }, { onConflict: "id" });
+    // Older databases may lack the photo column — still save the details.
+    if (error && /avatar_url/i.test(error.message)) ({ error } = await storeClient.from("profiles").upsert(row, { onConflict: "id" }));
+    if (quiet) return;
+    setSaved(error ? `Couldn't save: ${error.message}` : "Saved ✓");
+    setTimeout(() => setSaved(""), error ? 6000 : 2000);
   };
   const uploadAvatar = async (file: File) => {
     if (!file.type.startsWith("image/")) return setSaved("Please choose an image.");
@@ -128,7 +152,6 @@ function Profile({ session }: { session: Session }) {
           </label>
         </div>
       </section>
-      <Inbox />
       <section className="space-y-3 border border-border p-5">
         <h2 className="nav-link">My details</h2>
         <input className={input} placeholder="Full name" value={p.full_name} onChange={(e) => setP({ ...p, full_name: e.target.value })} />

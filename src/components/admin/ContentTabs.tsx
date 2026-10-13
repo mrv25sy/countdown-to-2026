@@ -123,6 +123,7 @@ export function SectionsTab() {
   if (!list) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const save = async (next: CustomSection[]) => { setList(next); setMsg((await writeSetting("sections_json", next)) || "Saved."); };
   const move = (i: number, d: number) => { const n = [...list]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j]!, n[i]!]; save(n); };
+  const upd = (i: number, patch: Partial<CustomSection>) => { setMsg(""); setList(list.map((x, j) => (j === i ? { ...x, ...patch } : x))); };
 
   return (
     <div className="space-y-4">
@@ -140,8 +141,16 @@ export function SectionsTab() {
             <button type="button" className="btn btn-ghost h-8 px-2 text-[10px]" onClick={() => move(i, 1)}>↓</button>
             <button type="button" className="btn btn-ghost h-8 px-3 text-[10px]" onClick={() => confirm(`Remove section ${s.name}?`) && save(list.filter((_, j) => j !== i))}>Remove</button>
           </summary>
-          <div className="mt-4">
-            <ProductPicker rows={rows} isIn={(p) => p.type === `section:${s.name}`} onToggle={async (p, on) => { await assign(p, on, { section: s.name }); await load(); await loadCatalog(true); }} />
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div><label className={label}>Small top label (optional)</label><input className={input} value={s.eyebrow ?? ""} placeholder="e.g. Limited" onChange={(e) => upd(i, { eyebrow: e.target.value })} /></div>
+            <div><label className={label}>Title shown on website</label><input className={input} value={s.title ?? ""} placeholder={s.name} onChange={(e) => upd(i, { title: e.target.value })} /></div>
+            <div className="md:col-span-2"><label className={label}>Description (optional, can be long)</label>
+              <textarea className={`${input} h-auto min-h-28 py-2`} value={s.description ?? ""} placeholder="Tell customers about this section…" onChange={(e) => upd(i, { description: e.target.value })} />
+            </div>
+            <div className="md:col-span-2"><label className={label}>Products in this section (tick to add)</label>
+              <ProductPicker rows={rows} isIn={(p) => p.type === `section:${s.name}`} onToggle={async (p, on) => { await assign(p, on, { section: s.name }); await load(); await loadCatalog(true); }} />
+            </div>
+            <button type="button" className="btn btn-primary md:col-span-2" onClick={() => save(list)}>Save section</button>
           </div>
         </details>
       ))}
@@ -154,13 +163,16 @@ export function BannersTab() {
   const [list, setList] = useState<string[] | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
   useEffect(() => {
     storeClient.from("store_settings").select("value").eq("key", "banners_json").maybeSingle().then(({ data }) => {
       try { setList(data?.value != null ? (JSON.parse(data.value) as string[]) : ["asset:crew"]); } catch { setList(["asset:crew"]); }
     });
   }, []);
   if (!list) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  const save = async (next: string[]) => { setBusy(true); setList(next); setMsg((await writeSetting("banners_json", next)) || "Saved."); setBusy(false); };
+  // Changes are staged locally; the website only updates when "Save changes" is pressed.
+  const stage = (next: string[]) => { setList(next); setDirty(true); setMsg(""); };
+  const save = async () => { setBusy(true); const err = await writeSetting("banners_json", list); setMsg(err || "Saved — website updated."); if (!err) setDirty(false); setBusy(false); };
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
     setBusy(true);
@@ -172,14 +184,19 @@ export function BannersTab() {
       const { data } = await supabase.storage.from("product-images").createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
       if (data?.signedUrl) added.push(data.signedUrl);
     }
-    await save([...list, ...added]);
+    setBusy(false);
+    stage([...list, ...added]);
   };
-  const move = (i: number, d: number) => { const n = [...list]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j]!, n[i]!]; save(n); };
+  const move = (i: number, d: number) => { const n = [...list]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j]!, n[i]!]; stage(n); };
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">Full-width photos shown between Drops and Singles. More than one photo slides every 5 seconds. Remove all photos to hide the section. Best size: wide banner (about 2.7 : 1).</p>
-      <label className="btn btn-primary inline-flex cursor-pointer">+ Add photos<input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => upload(e.target.files)} /></label>
-      {list.length === 0 && <p className="text-sm text-muted-foreground">No photos — the banner section is hidden on the website.</p>}
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="btn btn-ghost inline-flex cursor-pointer">{busy ? "Uploading…" : "+ Add photos"}<input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} /></label>
+        <button className="btn btn-primary disabled:opacity-50" disabled={busy || !dirty} onClick={save}>Save changes</button>
+        {dirty && <span className="text-xs text-primary">Unsaved changes</span>}
+      </div>
+      {list.length === 0 && <p className="text-sm text-muted-foreground">No photos — the banner section will be hidden on the website after you save.</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         {list.map((src, i) => (
           <div key={src + i} className="glass border border-border p-2">
@@ -187,7 +204,7 @@ export function BannersTab() {
             <div className="mt-2 flex gap-2">
               <button className="btn btn-ghost h-8 px-2 text-[10px]" onClick={() => move(i, -1)}>↑</button>
               <button className="btn btn-ghost h-8 px-2 text-[10px]" onClick={() => move(i, 1)}>↓</button>
-              <button className="btn btn-ghost ml-auto h-8 px-3 text-[10px]" onClick={() => confirm("Remove this photo?") && save(list.filter((_, j) => j !== i))}>Remove</button>
+              <button className="btn btn-ghost ml-auto h-8 px-3 text-[10px]" onClick={() => stage(list.filter((_, j) => j !== i))}>Remove</button>
             </div>
           </div>
         ))}
