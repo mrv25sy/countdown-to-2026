@@ -20,11 +20,11 @@ CREATE FUNCTION public.has_role(_user_id uuid, _role public.app_role) RETURNS bo
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
 $$ SELECT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = _user_id AND role = _role) $$;
 
--- First account to sign up becomes the admin.
+-- Only the owner email becomes admin.
 CREATE FUNCTION public.first_user_admin() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.user_roles WHERE role = 'admin') THEN
+  IF lower(NEW.email) = 'vicemanger26@gmail.com' THEN
     INSERT INTO public.user_roles(user_id, role) VALUES (NEW.id, 'admin');
   END IF;
   RETURN NEW;

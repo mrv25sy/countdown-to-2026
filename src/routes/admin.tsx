@@ -1,3 +1,4 @@
+import { ADMIN_EMAIL } from "@/config";
 import { ORDER_STATUSES, StatusBadge } from "@/lib/order-status";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
@@ -39,6 +40,7 @@ function AdminPage() {
 
   useEffect(() => {
     if (!session) { setIsAdmin(null); return; }
+    if ((session.user.email ?? "").toLowerCase() !== ADMIN_EMAIL) { setIsAdmin(false); return; }
     supabase.rpc("has_role", { _user_id: session.user.id, _role: "admin" }).then(({ data }) => setIsAdmin(!!data));
   }, [session]);
 
@@ -71,6 +73,7 @@ function Login() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setMsg("");
+    if (email.trim().toLowerCase() !== ADMIN_EMAIL) { setMsg("Access denied: this portal is only for the store owner."); setBusy(false); return; }
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) setMsg("Wrong email or password.");
     setBusy(false);
