@@ -68,7 +68,7 @@ export const dropClosed = (d: Drop, now = Date.now()) => !!d.endsAt && new Date(
 export const visibleDrops = () => drops.filter((d) => !d.archived);
 
 /** Homepage sections created from the dashboard. Products join one through type "section:<name>". */
-export type CustomSection = { name: string; showInNav: boolean };
+export type CustomSection = { name: string; showInNav: boolean; title?: string; eyebrow?: string; description?: string };
 export const customSections: CustomSection[] = [];
 /** Full-width homepage banner photos (managed in /admin → Banners). Empty list hides the section. */
 export const banners: string[] = ["asset:crew"];
