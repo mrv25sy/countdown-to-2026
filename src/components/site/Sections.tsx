@@ -111,7 +111,7 @@ export function CustomSections() {
         return (
         <section key={n} id={sectionAnchor(n)} className={wrap}>
           <FadeUp>
-            <SectionHead eyebrow={meta?.eyebrow || undefined} title={meta?.title || n} />
+            <SectionHead {...(meta?.eyebrow ? { eyebrow: meta.eyebrow } : {})} title={meta?.title || n} />
             {meta?.description && <p className="-mt-4 mb-8 max-w-3xl whitespace-pre-line text-base leading-relaxed text-muted-foreground">{meta.description}</p>}
             {products.some((p) => p.type === `section:${n}`)
               ? <div className={grid}>{products.filter((p) => p.type === `section:${n}`).map((p) => <ProductCard key={p.id} p={p} />)}</div>
