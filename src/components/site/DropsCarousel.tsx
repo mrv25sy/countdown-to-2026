@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import useEmblaCarousel from "embla-carousel-react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight } from "lucide-react";
 import { dropClosed, visibleDrops, type Drop } from "@/data/products";
 
 function useNow() {
@@ -59,10 +58,6 @@ export function DropsCarousel() {
       </div>
       <div className="drops-navigation">
         <span className="drops-counter" aria-live="polite" aria-atomic="true">{String(selected + 1).padStart(2, "0")} <span>/ {String(drops.length).padStart(2, "0")}</span></span>
-        <div className="drops-arrows">
-          <Button variant="outline" size="icon" aria-label="Previous drop" title="Previous drop" onClick={() => api?.scrollPrev()} disabled={drops.length < 2}><ArrowLeft /></Button>
-          <Button variant="outline" size="icon" aria-label="Next drop" title="Next drop" onClick={() => api?.scrollNext()} disabled={drops.length < 2}><ArrowRight /></Button>
-        </div>
       </div>
     </div>
   );

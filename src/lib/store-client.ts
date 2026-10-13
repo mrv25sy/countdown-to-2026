@@ -11,10 +11,12 @@ type ProfileRow = {
   phone: string | null;
   governorate: string | null;
   address: string | null;
+  avatar_url: string | null;
   created_at: string;
   updated_at: string;
 };
 type SettingsRow = { key: string; value: string; updated_at: string };
+export type BroadcastRow = { id: string; title: string; body: string; tag: string | null; created_at: string };
 type GeneratedOrders = Database["public"]["Tables"]["orders"];
 
 export type StoreDatabase = Omit<Database, "public"> & {
@@ -35,6 +37,12 @@ export type StoreDatabase = Omit<Database, "public"> & {
         Row: { product_id: string; user_id: string; stars: number; created_at: string; updated_at: string };
         Insert: { product_id: string; user_id: string; stars: number };
         Update: { stars?: number };
+        Relationships: [];
+      };
+      broadcast_messages: {
+        Row: BroadcastRow;
+        Insert: { title: string; body: string; tag?: string | null };
+        Update: Partial<BroadcastRow>;
         Relationships: [];
       };
       store_settings: {

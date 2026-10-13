@@ -123,14 +123,20 @@ export function CustomSections() {
 export function CrewBanner() {
   const list = banners.map(resolveImage).filter(Boolean);
   const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(0);
+  const startX = useRef<number | null>(null);
   useEffect(() => {
     if (list.length < 2) return;
     const t = setInterval(() => setI((n) => (n + 1) % list.length), 5000);
     return () => clearInterval(t);
-  }, [list.length]);
+  }, [list.length, paused]);
   if (list.length === 0) return null;
+  const go = (d: number) => { setI((n) => (n + d + list.length) % list.length); setPaused((p) => p + 1); };
   return (
-    <section className="relative w-full overflow-hidden" aria-label="Vice lookbook">
+    <section className="relative w-full touch-pan-y select-none overflow-hidden" aria-label="Vice lookbook"
+      onPointerDown={(e) => { startX.current = e.clientX; }}
+      onPointerUp={(e) => { if (startX.current === null) return; const dx = e.clientX - startX.current; startX.current = null; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}
+      onPointerCancel={() => { startX.current = null; }}>
       <div className="flex transition-transform duration-700 ease-out" style={{ transform: `translateX(-${(i % list.length) * 100}%)` }}>
         {list.map((src, k) => (
           <img key={k} src={src} alt="Vice crew wearing Vice t-shirts" loading={k === 0 ? "eager" : "lazy"} width={1920} height={710} className="aspect-[2.7/1] w-full shrink-0 object-cover" />

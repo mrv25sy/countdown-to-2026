@@ -58,18 +58,27 @@ export function CartDrawer() {
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<PastOrder[]>([]);
   const [copied, setCopied] = useState(false);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [showHidden, setShowHidden] = useState(false);
+  useEffect(() => { try { setHidden(JSON.parse(localStorage.getItem("vice-user-archived-orders") || "[]")); } catch { /* ignore */ } }, []);
+  const toggleHidden = (id: string) => setHidden((h) => {
+    const next = h.includes(id) ? h.filter((x) => x !== id) : [...h, id];
+    localStorage.setItem("vice-user-archived-orders", JSON.stringify(next));
+    return next;
+  });
   const [sentNote, setSentNote] = useState("");
   const [cancelId, setCancelId] = useState("");
   const [receipt, setReceipt] = useState("");
   const [payErr, setPayErr] = useState("");
 
   useEffect(() => {
-    loadCatalog().finally(initCart); setForm(loadCustomer()); setHistory(loadHistory());
+    loadCatalog().finally(initCart); setForm({ ...loadCustomer(), address: "" }); setHistory(loadHistory());
     (async () => {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return;
-      const { data: p } = await storeClient.from("profiles").select("full_name,phone,governorate,address").eq("id", u.user.id).maybeSingle();
-      if (p) setForm((f) => ({ ...f, name: f.name || p.full_name || "", phone: f.phone || p.phone || "", governorate: f.governorate || p.governorate || "", address: f.address || p.address || "" }));
+      // Address is intentionally never auto-filled — customers type it for every order.
+      const { data: p } = await storeClient.from("profiles").select("full_name,phone").eq("id", u.user.id).maybeSingle();
+      if (p) setForm((f) => ({ ...f, name: f.name || p.full_name || "", phone: f.phone || p.phone || "" }));
     })();
   }, []);
   useEffect(() => { if (!s.open) setStep("cart"); }, [s.open]);
@@ -250,15 +259,21 @@ export function CartDrawer() {
               ) : checkedAt ? (
                 <p className="text-[11px] text-muted-foreground">Status checked at {checkedAt}</p>
               ) : null}
+              {history.some((o) => hidden.includes(o.id)) && (
+                <button onClick={() => setShowHidden(!showHidden)} className="text-xs text-muted-foreground underline underline-offset-4">
+                  {showHidden ? "Back to my orders" : `Archived orders (${history.filter((o) => hidden.includes(o.id)).length})`}
+                </button>
+              )}
               {history.length === 0 ? <p className="text-sm text-muted-foreground">No orders yet.</p> : (
                 <ul className="space-y-3">
-                  {history.map((o) => {
+                  {history.filter((o) => hidden.includes(o.id) === showHidden).map((o) => {
                     const fromDb = live[o.id];
                     const st = fromDb === "Archived" ? "Pending" : fromDb ?? (checked ? "Missing" : o.status === "Canceled" ? "Canceled" : "Pending");
                     const canCancel = st === "Pending";
                     return (
                     <li key={o.id + o.date} className={`rounded-md border p-4 ${(CARD[st] ?? CARD["Pending"]!).box}`}>
                       <div className="flex justify-between text-sm font-semibold"><span>{o.id}</span><span>{money(o.total)}</span></div>
+                      <button onClick={() => toggleHidden(o.id)} className="text-[11px] underline underline-offset-4 opacity-70">{hidden.includes(o.id) ? "Unarchive" : "Archive (only for me)"}</button>
                       <p className="text-xs opacity-70">{new Date(o.date).toLocaleString()}</p>
                       <div className="mt-2 flex items-center gap-2">
                         <span className={`grid h-7 w-7 place-items-center rounded-full text-sm ${(CARD[st] ?? CARD["Pending"]!).dot}`}>{(CARD[st] ?? CARD["Pending"]!).icon}</span>
