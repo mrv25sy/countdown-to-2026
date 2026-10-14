@@ -50,7 +50,7 @@ export function ProductCard({ p }: { p: Product }) {
   const soon = !!p.comingSoon;
   return (
     <article className="group product-card flex flex-col border border-border">
-      <Link to="/product/$id" params={{ id: p.id }} className="relative block aspect-[4/5] overflow-hidden">
+      <Link to="/product/$id" params={{ id: p.id }} className="product-img-bg relative block aspect-[4/5] overflow-hidden">
         <img src={p.images[0]} alt={p.name} loading="lazy" width={768} height={960} className={`h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 ${soon ? "scale-110 blur-[7px]" : ""}`} />
         <div className="absolute left-3 top-3 flex flex-col items-start gap-1">
           {onSale(p) && <span className="bg-destructive px-2 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-destructive-foreground">Sale</span>}

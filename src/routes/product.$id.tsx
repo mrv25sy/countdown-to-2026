@@ -68,7 +68,7 @@ function ProductView() {
       <Link to="/shop" search={{ filter: "all", sort: "newest" }} className="nav-link">← Back to shop</Link>
       <div className="mt-6 grid gap-10 md:grid-cols-2">
         <div>
-          <div className="glass relative aspect-[4/5] overflow-hidden border border-border">
+          <div className="product-img-bg relative aspect-[4/5] overflow-hidden border border-border">
             <img src={p.images[img]} alt={p.name} width={768} height={960} className={`h-full w-full object-cover ${soon ? "scale-110 blur-[10px]" : ""}`} />
             {!available && <span className="absolute right-3 top-3 bg-primary px-2 py-1 text-[10px] font-semibold uppercase tracking-[.2em] text-primary-foreground">{soon ? "Soon" : "Sold out"}</span>}
             {onSale(p) && <span className="absolute left-3 top-3 bg-destructive px-2 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-destructive-foreground">Sale</span>}
