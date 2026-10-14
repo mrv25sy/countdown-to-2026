@@ -15,14 +15,14 @@ export function Logo({ variant = "auto", className }: { variant?: "auto" | "red"
   if (variant === "red") {
     return (
       <span className={cn("logo-mark", className)} aria-label="Vice" role="img">
-        <img src={red.url} onError={(event) => usePortableLogo(event, redLogoFallback)} alt="" draggable={false} />
+        <img src={red.url.startsWith("https://") ? red.url : redLogoFallback} onError={(event) => usePortableLogo(event, redLogoFallback)} alt="" draggable={false} />
       </span>
     );
   }
   return (
     <span className={cn("logo-mark", className)} aria-label="Vice" role="img">
-      <img className="logo-light" src={black.url} onError={(event) => usePortableLogo(event, blackLogoFallback)} alt="" draggable={false} />
-      <img className="logo-dark" src={white.url} onError={(event) => usePortableLogo(event, whiteLogoFallback)} alt="" draggable={false} />
+      <img className="logo-light" src={black.url.startsWith("https://") ? black.url : blackLogoFallback} onError={(event) => usePortableLogo(event, blackLogoFallback)} alt="" draggable={false} />
+      <img className="logo-dark" src={white.url.startsWith("https://") ? white.url : whiteLogoFallback} onError={(event) => usePortableLogo(event, whiteLogoFallback)} alt="" draggable={false} />
     </span>
   );
 }
