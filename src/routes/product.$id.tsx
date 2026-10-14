@@ -5,7 +5,7 @@ import { cart } from "@/lib/cart";
 import { getProduct, loadCatalog, onSale, products } from "@/data/products";
 import { PriceTag, ProductCard } from "@/components/site/Sections";
 import { RatingStars } from "@/components/site/RatingStars";
-import { FavoriteButton, useFavorites } from "@/components/site/FavoriteButton";
+import { FavoriteButton } from "@/components/site/FavoriteButton";
 import { NotFoundView } from "@/components/site/NotFoundView";
 
 const price = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: CURRENCY, maximumFractionDigits: 0 }).format(n);
