@@ -230,7 +230,7 @@
 @media (prefers-reduced-motion: reduce) { .drops-card { transition: none; } }
 :root { --product-bg: oklch(0.955 0 0); }
 :root[data-theme="dark"] { --product-bg: oklch(1 0 0 / 5%); }
-.product-card { background: var(--product-bg); }
+.product-card { background: var(--card); }
 .fav-btn { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9999px; border: 1px solid var(--border); color: var(--muted-foreground); background: var(--background); transition: all .2s; }
 .fav-btn:hover, .fav-btn.is-on { color: var(--primary); border-color: var(--primary); }
 .fav-btn.is-on { animation: fav-pop .3s ease; }
