@@ -6,6 +6,9 @@ import { storeClient } from "@/lib/store-client";
 import { GOVERNORATES } from "@/lib/cart";
 import { StatusBadge, normStatus } from "@/lib/order-status";
 import { CURRENCY } from "@/config";
+import { products } from "@/data/products";
+import { ProductCard } from "@/components/site/Sections";
+import { useFavorites } from "@/components/site/FavoriteButton";
 
 export const Route = createFileRoute("/account")({
   ssr: false,
@@ -167,6 +170,7 @@ function Profile({ session }: { session: Session }) {
           <span className="text-sm text-muted-foreground">{saved}</span>
         </div>
       </section>
+      <Favorites />
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="nav-link">My orders</h2>
@@ -184,5 +188,18 @@ function Profile({ session }: { session: Session }) {
         )}
       </section>
     </div>
+  );
+}
+
+function Favorites() {
+  const { favorites } = useFavorites();
+  const list = products.filter((x) => favorites.includes(x.id));
+  return (
+    <section className="space-y-3">
+      <h2 className="nav-link">My favorites</h2>
+      {list.length === 0 ? <p className="text-sm text-muted-foreground">No favorites yet. Tap the heart on any piece to save it here.</p> : (
+        <div className="grid grid-cols-2 gap-3">{list.map((x) => <ProductCard key={x.id} p={x} />)}</div>
+      )}
+    </section>
   );
 }
