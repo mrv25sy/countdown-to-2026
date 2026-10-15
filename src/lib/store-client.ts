@@ -39,6 +39,12 @@ export type StoreDatabase = Omit<Database, "public"> & {
         Update: { stars?: number };
         Relationships: [];
       };
+      product_favorites: {
+        Row: { user_id: string; product_id: string; created_at: string };
+        Insert: { user_id: string; product_id: string };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
       broadcast_messages: {
         Row: BroadcastRow;
         Insert: { title: string; body: string; tag?: string | null };

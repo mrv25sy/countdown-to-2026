@@ -6,6 +6,9 @@ import { storeClient } from "@/lib/store-client";
 import { GOVERNORATES } from "@/lib/cart";
 import { StatusBadge, normStatus } from "@/lib/order-status";
 import { CURRENCY } from "@/config";
+import { useFavorites } from "@/components/site/FavoriteButton";
+import { ProductCard } from "@/components/site/Sections";
+import { getProduct, loadCatalog } from "@/data/products";
 
 export const Route = createFileRoute("/account")({
   ssr: false,
@@ -87,6 +90,21 @@ function AuthForm() {
 
 type Order = { order_code: string; status: string; total: number; created_at: string };
 
+function Favorites() {
+  const { ids } = useFavorites();
+  const [, setTick] = useState(0);
+  useEffect(() => { void loadCatalog().then(() => setTick((t) => t + 1)); }, []);
+  const list = [...ids].map((id) => getProduct(id)).filter((x): x is NonNullable<typeof x> => !!x);
+  return (
+    <section className="space-y-3">
+      <h2 className="nav-link">My favourites {list.length > 0 && <span className="text-muted-foreground">({list.length})</span>}</h2>
+      {list.length === 0 ? <p className="text-sm text-muted-foreground">Tap the heart on any piece to save it here.</p> : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{list.map((x) => <ProductCard key={x.id} p={x} />)}</div>
+      )}
+    </section>
+  );
+}
+
 function Profile({ session }: { session: Session }) {
   const uid = session.user.id;
   const [p, setP] = useState({ full_name: "", phone: "", governorate: "", address: "", avatar_url: "" });
@@ -167,6 +185,7 @@ function Profile({ session }: { session: Session }) {
           <span className="text-sm text-muted-foreground">{saved}</span>
         </div>
       </section>
+      <Favorites />
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="nav-link">My orders</h2>

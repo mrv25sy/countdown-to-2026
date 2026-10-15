@@ -192,3 +192,17 @@ CREATE POLICY "users read own avatar" ON storage.objects FOR SELECT TO authentic
   USING (bucket_id = 'product-images' AND (storage.foldername(name))[1] = 'avatars' AND (storage.foldername(name))[2] = auth.uid()::text);
 CREATE POLICY "users update own avatar" ON storage.objects FOR UPDATE TO authenticated
   USING (bucket_id = 'product-images' AND (storage.foldername(name))[1] = 'avatars' AND (storage.foldername(name))[2] = auth.uid()::text);
+
+-- PRODUCT FAVORITES ----------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.product_favorites (
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  product_id text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, product_id)
+);
+GRANT SELECT, INSERT, DELETE ON public.product_favorites TO authenticated;
+GRANT ALL ON public.product_favorites TO service_role;
+ALTER TABLE public.product_favorites ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "own favorites read" ON public.product_favorites FOR SELECT TO authenticated USING (user_id = auth.uid());
+CREATE POLICY "own favorites insert" ON public.product_favorites FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+CREATE POLICY "own favorites delete" ON public.product_favorites FOR DELETE TO authenticated USING (user_id = auth.uid());
