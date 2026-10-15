@@ -5,7 +5,6 @@ import { CURRENCY, DROP_ACTIVE, ORDERING_ENABLED, INSTAGRAM_URL, WHATSAPP_CHANNE
 import { visibleDrops, customSections, banners, resolveImage, sectionAnchor, bundles, getProduct, products, singleCategories, onSale, finalPrice, type Product } from "@/data/products";
 import { DropsCarousel } from "./DropsCarousel";
 import { RatingStars } from "./RatingStars";
-import { FavoriteButton } from "./FavoriteButton";
 
 const price = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: CURRENCY, maximumFractionDigits: 0 }).format(n);
 
@@ -49,8 +48,8 @@ export function ProductCard({ p }: { p: Product }) {
   const available = p.inStock && !p.comingSoon;
   const soon = !!p.comingSoon;
   return (
-    <article className="group product-card flex flex-col border border-border">
-      <Link to="/product/$id" params={{ id: p.id }} className="product-img-bg relative block aspect-[4/5] overflow-hidden">
+    <article className="group glass flex flex-col border border-border">
+      <Link to="/product/$id" params={{ id: p.id }} className="relative block aspect-[4/5] overflow-hidden">
         <img src={p.images[0]} alt={p.name} loading="lazy" width={768} height={960} className={`h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 ${soon ? "scale-110 blur-[7px]" : ""}`} />
         <div className="absolute left-3 top-3 flex flex-col items-start gap-1">
           {onSale(p) && <span className="bg-destructive px-2 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-destructive-foreground">Sale</span>}
@@ -59,15 +58,11 @@ export function ProductCard({ p }: { p: Product }) {
         {!available && <span className="absolute right-3 top-3 bg-primary px-2 py-1 text-[10px] font-semibold uppercase tracking-[.2em] text-primary-foreground">{soon ? "Soon" : "Sold out"}</span>}
       </Link>
       <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="flex flex-col gap-1">
-          <h3 className="min-w-0 break-words text-sm font-medium uppercase leading-snug tracking-wide"><Link to="/product/$id" params={{ id: p.id }} className="hover:text-primary">{p.name}</Link></h3>
-          <PriceTag p={p} className="text-sm" />
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="min-w-0 break-words text-sm font-medium uppercase tracking-wide"><Link to="/product/$id" params={{ id: p.id }} className="hover:text-primary">{p.name}</Link></h3>
+          <PriceTag p={p} className="shrink-0 text-sm" />
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <RatingStars productId={p.id} compact />
-          <FavoriteButton productId={p.id} />
-        </div>
-
+        <RatingStars productId={p.id} compact />
         <div className="flex gap-1.5">
           {p.colors.map((c) => <span key={c.name} title={c.name} className="h-3.5 w-3.5 rounded-full border border-border" style={{ background: c.hex }} />)}
         </div>

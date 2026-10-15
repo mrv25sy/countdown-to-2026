@@ -5,7 +5,6 @@ import { cart } from "@/lib/cart";
 import { getProduct, loadCatalog, onSale, products } from "@/data/products";
 import { PriceTag, ProductCard } from "@/components/site/Sections";
 import { RatingStars } from "@/components/site/RatingStars";
-import { FavoriteButton } from "@/components/site/FavoriteButton";
 import { NotFoundView } from "@/components/site/NotFoundView";
 
 const price = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: CURRENCY, maximumFractionDigits: 0 }).format(n);
@@ -68,7 +67,7 @@ function ProductView() {
       <Link to="/shop" search={{ filter: "all", sort: "newest" }} className="nav-link">← Back to shop</Link>
       <div className="mt-6 grid gap-10 md:grid-cols-2">
         <div>
-          <div className="product-img-bg relative aspect-[4/5] overflow-hidden border border-border">
+          <div className="glass relative aspect-[4/5] overflow-hidden border border-border">
             <img src={p.images[img]} alt={p.name} width={768} height={960} className={`h-full w-full object-cover ${soon ? "scale-110 blur-[10px]" : ""}`} />
             {!available && <span className="absolute right-3 top-3 bg-primary px-2 py-1 text-[10px] font-semibold uppercase tracking-[.2em] text-primary-foreground">{soon ? "Soon" : "Sold out"}</span>}
             {onSale(p) && <span className="absolute left-3 top-3 bg-destructive px-2 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-destructive-foreground">Sale</span>}
@@ -87,7 +86,7 @@ function ProductView() {
             {p.dropName && <p className="nav-link mb-2 text-primary">{p.dropName}</p>}
             <h1 className="font-display text-3xl font-semibold uppercase tracking-tight md:text-5xl">{p.name}</h1>
             <p className="mt-3 text-xl"><PriceTag p={p} /></p>
-            <div className="mt-3 flex items-start justify-between gap-3"><RatingStars productId={p.id} /><FavoriteButton productId={p.id} /></div>
+            <div className="mt-3"><RatingStars productId={p.id} /></div>
             {p.description && <p className="mt-5 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{p.description}</p>}
             {p.details && p.details.length > 0 && (
               <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 border-t border-border pt-4 text-sm">
@@ -119,10 +118,10 @@ function ProductView() {
 
           <div>
             <p className="nav-link mb-3">Quantity</p>
-            <div className="qty-stepper">
-              <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} disabled={qty <= 1} aria-label="Less">−</button>
-              <span aria-live="polite">{qty}</span>
-              <button type="button" onClick={() => setQty(Math.min(10, qty + 1))} disabled={qty >= 10} aria-label="More">+</button>
+            <div className="inline-flex items-center border border-border">
+              <button onClick={() => setQty(Math.max(1, qty - 1))} className="h-11 w-11" aria-label="Less">−</button>
+              <span className="w-10 text-center text-sm">{qty}</span>
+              <button onClick={() => setQty(Math.min(10, qty + 1))} className="h-11 w-11" aria-label="More">+</button>
             </div>
           </div>
 
