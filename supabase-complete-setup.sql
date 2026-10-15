@@ -192,3 +192,4 @@ CREATE POLICY "users read own avatar" ON storage.objects FOR SELECT TO authentic
   USING (bucket_id = 'product-images' AND (storage.foldername(name))[1] = 'avatars' AND (storage.foldername(name))[2] = auth.uid()::text);
 CREATE POLICY "users update own avatar" ON storage.objects FOR UPDATE TO authenticated
   USING (bucket_id = 'product-images' AND (storage.foldername(name))[1] = 'avatars' AND (storage.foldername(name))[2] = auth.uid()::text);
+
