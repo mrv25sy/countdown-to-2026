@@ -408,14 +408,15 @@ function Line({ l }: { l: CartLine }) {
               );
             })}
           </div>
-          <div className="mt-3 flex items-center justify-between">
-            <div className="inline-flex items-center border border-border">
-              <button onClick={() => cart.setQty(l.key, l.qty - 1)} className="h-8 w-8" aria-label="Less">−</button>
-              <span className="w-7 text-center text-xs">{l.qty}</span>
-              <button onClick={() => cart.setQty(l.key, l.qty + 1)} className="h-8 w-8" aria-label="More">+</button>
+          <div className="mt-3 grid grid-cols-[2.75rem_1fr_2.75rem] items-stretch border border-foreground/70">
+            <button onClick={() => cart.setQty(l.key, l.qty - 1)} disabled={l.qty <= 1} className="h-12 border-r border-border text-base transition hover:bg-foreground hover:text-background disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-foreground" aria-label="Less">−</button>
+            <div className="flex flex-col items-center justify-center">
+              <span key={l.qty} className="font-display text-xl font-semibold leading-none tabular-nums animate-in fade-in slide-in-from-bottom-1">{String(l.qty).padStart(2, "0")}</span>
+              <span className="mt-1 text-[9px] uppercase tracking-[.3em] text-muted-foreground">{l.qty === 1 ? "Piece" : "Pieces"}</span>
             </div>
-            <button onClick={() => cart.remove(l.key)} className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Remove</button>
+            <button onClick={() => cart.setQty(l.key, Math.min(10, l.qty + 1))} disabled={l.qty >= 10} className="h-12 border-l border-border text-base transition hover:bg-foreground hover:text-background disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-foreground" aria-label="More">+</button>
           </div>
+          <button onClick={() => cart.remove(l.key)} className="mt-2 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Remove</button>
         </div>
       </div>
     </li>
