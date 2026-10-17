@@ -368,7 +368,7 @@ export function CartDrawer() {
               <ol className="space-y-2 text-sm">
                 {["Download the QR or copy the address", "Send the exact amount in your payment app", "Upload your payment screenshot below"].map((t, i) => (
                   <li key={t} className="flex items-center gap-3">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-success text-xs font-bold text-success-foreground">{i + 1}</span>
                     {t}
                   </li>
                 ))}
@@ -376,7 +376,7 @@ export function CartDrawer() {
               <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-border p-5 text-center text-sm">
                 <input type="file" accept="image/*" className="hidden" onChange={(e) => pickReceipt(e.target.files?.[0])} />
                 {receipt ? <img src={receipt} alt="Your receipt" className="mx-auto max-h-48 rounded-lg" /> : <span className="block"><span className="block text-2xl">⬆</span><span className="font-semibold">Tap to upload screenshot</span><span className="block text-xs text-muted-foreground">PNG or JPG</span></span>}
-                {receipt && <span className="mt-2 block text-xs text-primary underline">Change screenshot</span>}
+                {receipt && <span className="mt-2 block text-xs text-success underline">Change screenshot</span>}
               </label>
               <p className="text-center text-xs text-muted-foreground">Orders without a payment screenshot are not held.</p>
               {payErr && <p className="text-xs text-primary">{payErr}</p>}
@@ -420,9 +420,9 @@ export function CartDrawer() {
                 className="btn btn-primary mt-4 w-full"
               >Checkout</button>
             ) : step === "checkout" ? (
-              <button onClick={submit} className="btn btn-primary mt-4 w-full">Pay & Checkout</button>
+              <button onClick={submit} className="btn mt-4 w-full bg-success text-success-foreground hover:opacity-90">Pay & Checkout</button>
             ) : step === "pay" ? (
-              <button onClick={send} disabled={busy || !receipt} className="btn btn-primary mt-4 w-full disabled:opacity-50">
+              <button onClick={send} disabled={busy || !receipt} className="btn mt-4 w-full bg-success text-success-foreground hover:opacity-90 disabled:opacity-50">
                 {busy ? "Placing order…" : "Place order"}
               </button>
             ) : null}
