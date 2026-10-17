@@ -98,13 +98,15 @@ export function ReceiptPrinter({ order, onClose }: { order: ReceiptOrder; onClos
 
         {phase === "ready" && (
           <>
-            {(["l", "r"] as const).map((side) => (
-              <div key={side} className={`sparkle-burst sparkle-${side}`} aria-hidden>
-                {Array.from({ length: 14 }).map((_, i) => (
-                  <span key={i} className={`s${i % 3}`} style={{ "--a": `${-75 + i * 9}deg`, "--dist": `${120 + (i * 41) % 140}px`, "--d": `${(i % 5) * 70}ms`, "--sz": `${8 + (i * 7) % 12}px` } as React.CSSProperties} />
-                ))}
-              </div>
-            ))}
+            <div className="sparkle-layer" aria-hidden>
+              {(["l", "r"] as const).flatMap((side) => Array.from({ length: 18 }).map((_, i) => {
+                const ang = (-70 + i * 7) * (Math.PI / 180);
+                const dist = 160 + ((i * 53) % 220);
+                const dx = Math.cos(ang) * dist * (side === "l" ? 1 : -1);
+                const dy = Math.sin(ang) * dist;
+                return <span key={side + i} className={`spk s${i % 3}`} style={{ [side === "l" ? "left" : "right"]: "0px", "--tx": `${dx}px`, "--ty": `${dy}px`, "--d": `${(i % 6) * 60}ms`, "--sz": `${10 + ((i * 7) % 14)}px` } as React.CSSProperties} />;
+              }))}
+            </div>
             <p className="receipt-fade mt-4 text-center text-xs font-semibold uppercase tracking-[.25em] text-muted-foreground">Tap receipt to tear off</p>
           </>
         )}
