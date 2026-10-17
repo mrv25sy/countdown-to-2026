@@ -59,7 +59,7 @@ export function ReceiptPrinter({ order, onClose }: { order: ReceiptOrder; onClos
     <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-background/85 px-4 pb-10 pt-10 backdrop-blur-md" onClick={onClose}>
       <div className="relative w-full max-w-[340px]" onClick={(e) => e.stopPropagation()}>
         {/* Printer slot */}
-        <div className="printer-slot relative z-20 mx-auto flex h-16 items-center justify-between rounded-2xl px-5">
+        <div className={`printer-slot ${phase === "printing" ? "is-busy" : ""} relative z-20 mx-auto flex h-16 items-center justify-between rounded-2xl px-5`}>
           <span className="font-display text-xs font-black uppercase tracking-[.3em]">Vice</span>
           <span className={`printer-led ${phase === "printing" ? "is-busy" : "is-ready"}`} aria-label={phase === "printing" ? "Printing" : "Ready"} />
           <span className="printer-mouth" />
