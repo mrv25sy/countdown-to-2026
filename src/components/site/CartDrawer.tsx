@@ -343,17 +343,18 @@ export function CartDrawer() {
                       setTimeout(() => URL.revokeObjectURL(url), 1000);
                     } catch { window.open(pay.qrUrl, "_blank"); }
                   }}
-                  className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-foreground/5"
                 >
-                  ⬇ Download QR code
+                  ⬇ Download
                 </button>
+                <p className="mt-3 text-xs text-muted-foreground">{pay.paymentName}</p>
               </div>
               <div className="space-y-2">
-                {([["Name", pay.paymentName, "name"], ["Payment address", pay.paymentAddress, "addr"]] as const).map(([label, value, key]) => (
+                {([["Payment ID", pay.paymentAddress, "addr"]] as const).map(([label, value, key]) => (
                   <div key={key} className="flex items-center gap-3 rounded-xl border border-border p-3">
                     <div className="min-w-0 flex-1">
                       <p className="text-xs text-muted-foreground">{label}</p>
-                      <p className={`break-all font-medium ${key === "addr" ? "font-mono text-sm" : ""}`}>{value}</p>
+                      <p className="break-all font-mono text-sm font-medium">{value}</p>
                     </div>
                     <button
                       onClick={() => { navigator.clipboard?.writeText(value); setCopied(key); setTimeout(() => setCopied(""), 1500); }}

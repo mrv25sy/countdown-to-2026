@@ -307,3 +307,8 @@ input[type="file"] { max-width: 100%; }
   100% { opacity: 0; transform: rotate(calc(var(--a) * var(--dir))) translateX(calc(var(--dist) * var(--dir) * 2)) rotate(180deg) scale(1.1); }
 }
 @media (prefers-reduced-motion: reduce) { .sparkle-burst { display: none; } .receipt-fade { animation-duration: 1ms; } }
+.sparkle-layer { pointer-events: none; position: fixed; inset: 0; z-index: 80; overflow: hidden; }
+.sparkle-layer .spk { position: absolute; top: 65%; width: var(--sz); height: var(--sz); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: spk-fly 1.6s var(--d) cubic-bezier(.15,.7,.3,1) both; }
+.sparkle-layer .s0 { background: var(--primary); } .sparkle-layer .s1 { background: oklch(0.88 0.16 90); } .sparkle-layer .s2 { background: var(--foreground); }
+@keyframes spk-fly { 0% { opacity: 0; transform: translate(0,0) scale(.3) rotate(0); } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.1) rotate(220deg); } }
+@media (prefers-reduced-motion: reduce) { .sparkle-layer { display: none; } }
