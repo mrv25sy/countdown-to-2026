@@ -284,3 +284,26 @@ input[type="file"] { max-width: 100%; }
 @keyframes printhead { from { opacity: .3; transform: scaleX(.6); } to { opacity: 1; transform: scaleX(1); } }
 .receipt-paper.is-printing::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, oklch(0 0 0 / 22%), transparent 18%); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .printer-slot.is-busy, .printer-slot.is-busy .printer-mouth::after { animation: none; } }
+
+/* Receipt: finish fade, buttons, side sparkles */
+.receipt-fade { animation: receipt-fade-in .6s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes receipt-fade-in { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+.receipt-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: 3rem; border-radius: 999px; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .18em; transition: transform .2s, box-shadow .2s, background .2s; }
+.receipt-btn:hover { transform: translateY(-2px); }
+.receipt-btn:active { transform: scale(.97); }
+.receipt-btn-primary { background: var(--primary); color: var(--primary-foreground); box-shadow: 0 10px 24px -10px var(--primary); }
+.receipt-btn-primary:hover { box-shadow: 0 14px 30px -10px var(--primary); }
+.receipt-btn-ghost { background: color-mix(in oklch, var(--foreground) 6%, transparent); color: var(--foreground); border: 1px solid var(--border); backdrop-filter: blur(8px); }
+.receipt-btn-ghost:hover { background: color-mix(in oklch, var(--foreground) 12%, transparent); }
+.sparkle-burst { pointer-events: none; position: fixed; bottom: 18%; width: 0; height: 0; z-index: 70; }
+.sparkle-l { left: 0; } .sparkle-r { right: 0; }
+.sparkle-burst span { position: absolute; width: var(--sz); height: var(--sz); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); opacity: 0; animation: sparkle-fly 1.4s var(--d) cubic-bezier(.15,.7,.3,1) both; }
+.sparkle-burst .s0 { background: var(--primary); } .sparkle-burst .s1 { background: oklch(0.88 0.16 90); } .sparkle-burst .s2 { background: var(--foreground); }
+.sparkle-l span { --dir: 1; } .sparkle-r span { --dir: -1; }
+@keyframes sparkle-fly {
+  0% { opacity: 0; transform: rotate(calc(var(--a) * var(--dir))) translateX(0) scale(.3); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(calc(var(--a) * var(--dir))) translateX(calc(var(--dist) * var(--dir) * 2)) rotate(180deg) scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce) { .sparkle-burst { display: none; } .receipt-fade { animation-duration: 1ms; } }
