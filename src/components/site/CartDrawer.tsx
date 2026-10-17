@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { CURRENCY, ORDERING_ENABLED, PHONE_NUMBER } from "@/config";
 import { useStoreSettings } from "@/lib/store-settings";
+import { ReceiptPrinter, type ReceiptOrder } from "@/components/site/ReceiptPrinter";
 
 type PastOrder = { id: string; date: string; total: number; items: string[]; status: string };
 const HISTORY_KEY = "vice-order-history";
 const loadHistory = (): PastOrder[] => { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; } };
 const saveHistory = (h: PastOrder[]) => localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(0, 50)));
 import { bundles, getProduct, loadCatalog } from "@/data/products";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/store-client";
 import { storeClient } from "@/lib/store-client";
 import { normStatus } from "@/lib/order-status";
 import {
@@ -57,7 +58,8 @@ export function CartDrawer() {
   const [errors, setErrors] = useState<Partial<Record<keyof Customer | "sizes", string>>>({});
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<PastOrder[]>([]);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
+  const [printing, setPrinting] = useState<ReceiptOrder | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
   const [showHidden, setShowHidden] = useState(false);
   useEffect(() => { try { setHidden(JSON.parse(localStorage.getItem("vice-user-archived-orders") || "[]")); } catch { /* ignore */ } }, []);
@@ -176,8 +178,10 @@ export function CartDrawer() {
     });
     if (error) { setBusy(false); return setPayErr("Couldn't place the order, please try again."); }
     setSentNote("Order placed with your receipt. We'll confirm it soon — watch the status here.");
-    const next = [{ id, date: new Date().toISOString(), total: subtotal, items, status: "Pending" }, ...history];
+    const placed = { id, date: new Date().toISOString(), total: subtotal, items, status: "Pending" };
+    const next = [placed, ...history];
     setHistory(next); saveHistory(next);
+    setPrinting({ ...placed, name: form.name.trim() });
     cart.clearAfterOrder();
     setReceipt("");
     setStep("history");
@@ -209,7 +213,8 @@ export function CartDrawer() {
           ) : (
             <div className="flex items-center gap-4">
               <h2 className="font-display text-sm font-semibold uppercase tracking-[.2em]">Your cart</h2>
-              <button onClick={() => { setSentNote(""); setStep("history"); }} className="nav-link hover:text-foreground">My orders{history.length ? ` (${history.length})` : ""}</button>
+              <button onClick={() => { setSentNote(""); setShowHidden(false); setStep("history"); }} className="nav-link hover:text-foreground">My orders</button>
+              <button onClick={() => { setSentNote(""); setShowHidden(true); setStep("history"); }} className="nav-link hover:text-foreground">Archived</button>
             </div>
           )}
           <button onClick={cart.close} aria-label="Close cart" className="icon-btn">✕</button>
@@ -239,7 +244,12 @@ export function CartDrawer() {
 
           {step === "history" && (
             <div className="space-y-4">
-              {sentNote && <p className="border border-primary/40 bg-primary/10 p-3 text-xs">{sentNote}</p>}
+              {sentNote && (
+                <div className="flex items-start gap-3 rounded-lg border border-success/35 bg-success/10 p-3">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-success text-[11px] font-bold text-success-foreground">✓</span>
+                  <p className="text-xs leading-snug text-foreground">{sentNote}</p>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-3">
                 <h3 className="font-display text-sm font-semibold uppercase tracking-[.2em]">Order history</h3>
                 {history.length > 0 && (
@@ -259,42 +269,52 @@ export function CartDrawer() {
               ) : checkedAt ? (
                 <p className="text-[11px] text-muted-foreground">Status checked at {checkedAt}</p>
               ) : null}
-              {history.some((o) => hidden.includes(o.id)) && (
-                <button onClick={() => setShowHidden(!showHidden)} className="text-xs text-muted-foreground underline underline-offset-4">
-                  {showHidden ? "Back to my orders" : `Archived orders (${history.filter((o) => hidden.includes(o.id)).length})`}
-                </button>
-              )}
-              {history.length === 0 ? <p className="text-sm text-muted-foreground">No orders yet.</p> : (
+              <div className="grid grid-cols-2 border border-border text-[11px] font-semibold uppercase tracking-[.2em]">
+                <button onClick={() => setShowHidden(false)} className={`py-2 ${!showHidden ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>My orders ({history.filter((o) => !hidden.includes(o.id)).length})</button>
+                <button onClick={() => setShowHidden(true)} className={`py-2 ${showHidden ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>Archived ({history.filter((o) => hidden.includes(o.id)).length})</button>
+              </div>
+              {history.filter((o) => hidden.includes(o.id) === showHidden).length === 0 ? <p className="text-sm text-muted-foreground">{showHidden ? "No archived orders. Archive an order to move it here." : "No orders yet."}</p> : (
                 <ul className="space-y-3">
                   {history.filter((o) => hidden.includes(o.id) === showHidden).map((o) => {
                     const fromDb = live[o.id];
                     const st = fromDb === "Archived" ? "Pending" : fromDb ?? (checked ? "Missing" : o.status === "Canceled" ? "Canceled" : "Pending");
                     const canCancel = st === "Pending";
                     return (
-                    <li key={o.id + o.date} className={`rounded-md border p-4 ${(CARD[st] ?? CARD["Pending"]!).box}`}>
-                      <div className="flex justify-between text-sm font-semibold"><span>{o.id}</span><span>{money(o.total)}</span></div>
-                      <button onClick={() => toggleHidden(o.id)} className="text-[11px] underline underline-offset-4 opacity-70">{hidden.includes(o.id) ? "Unarchive" : "Archive (only for me)"}</button>
-                      <p className="text-xs opacity-70">{new Date(o.date).toLocaleString()}</p>
-                      <div className="mt-2 flex items-center gap-2">
-                        <span className={`grid h-7 w-7 place-items-center rounded-full text-sm ${(CARD[st] ?? CARD["Pending"]!).dot}`}>{(CARD[st] ?? CARD["Pending"]!).icon}</span>
-                        <span className="text-sm font-bold uppercase tracking-widest">{st === "Missing" ? "Not found" : st}</span>
-                      </div>
-                      <p className="mt-1 text-xs font-medium">{(CARD[st] ?? CARD["Pending"]!).text}</p>
-                      <ul className="mt-2 text-xs">{o.items.map((it, i) => <li key={i}>• {it}</li>)}</ul>
-                      {canCancel && (cancelId === o.id ? (
-                        <div className="mt-3 space-y-2">
-                          <SlideToCancel onDone={() => cancelOrder(o.id)} />
-                          <button onClick={() => setCancelId("")} className="text-xs text-muted-foreground underline">Keep my order</button>
+                    <li key={o.id + o.date} className={`overflow-hidden rounded-lg border ${(CARD[st] ?? CARD["Pending"]!).box}`}>
+                      <div className="flex items-center gap-3 px-4 pt-4">
+                        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm ${(CARD[st] ?? CARD["Pending"]!).dot}`}>{(CARD[st] ?? CARD["Pending"]!).icon}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold uppercase tracking-widest">{st === "Missing" ? "Not found" : st}</p>
+                          <p className="text-xs opacity-80">{(CARD[st] ?? CARD["Pending"]!).text}</p>
                         </div>
-                      ) : (
-                        <button onClick={() => setCancelId(o.id)} className="mt-2 text-xs text-primary underline underline-offset-4">Cancel order</button>
-                      ))}
+                      </div>
+                      <dl className="mx-4 mt-4 grid grid-cols-3 gap-2 border-y border-current/15 py-3 text-xs">
+                        <div><dt className="opacity-60">Order</dt><dd className="font-semibold">{o.id}</dd></div>
+                        <div><dt className="opacity-60">Date</dt><dd className="font-semibold">{new Date(o.date).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · {new Date(o.date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</dd></div>
+                        <div className="text-right"><dt className="opacity-60">Total</dt><dd className="font-semibold">{money(o.total)}</dd></div>
+                      </dl>
+                      <ul className="space-y-1.5 px-4 py-3 text-xs">
+                        {o.items.map((it, i) => <li key={i} className="flex gap-2"><span className="opacity-40">—</span><span>{it}</span></li>)}
+                      </ul>
                       {st === "Canceled" && (
-                        <div className="mt-3 border border-primary/40 bg-primary/10 p-3 text-xs">
-                          <p>Your order was canceled. Contact us on WhatsApp <b>{PHONE_NUMBER}</b> to get your refund.</p>
+                        <div className="mx-4 mb-3 rounded-md bg-background/60 p-3 text-xs text-foreground">
+                          <p>Contact us on WhatsApp <b>{PHONE_NUMBER}</b> to get your refund.</p>
                           <a href={`https://wa.me/${PHONE_NUMBER.replace(/\D/g, "")}?text=${encodeURIComponent(`Hi Vice, I canceled order ${o.id} (${money(o.total)}) and would like a refund.`)}`} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-2 h-9 w-full text-[10px]">Contact us for refund</a>
                         </div>
                       )}
+                      {canCancel && cancelId === o.id && (
+                        <div className="space-y-2 px-4 pb-3">
+                          <SlideToCancel onDone={() => cancelOrder(o.id)} />
+                          <button onClick={() => setCancelId("")} className="text-xs underline opacity-70">Keep my order</button>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between border-t border-current/15 px-4 py-2 text-[11px]">
+                        <span className="flex gap-4">
+                          <button onClick={() => toggleHidden(o.id)} className="underline underline-offset-4 opacity-70 hover:opacity-100">{hidden.includes(o.id) ? "Unarchive" : "Archive"}</button>
+                          <button onClick={() => setPrinting({ ...o, status: st })} className="font-semibold underline underline-offset-4">🧾 Receipt</button>
+                        </span>
+                        {canCancel && cancelId !== o.id && <button onClick={() => setCancelId(o.id)} className="font-semibold text-red-700 underline underline-offset-4">Cancel order</button>}
+                      </div>
                     </li>
                     );
                   })}
@@ -304,36 +324,83 @@ export function CartDrawer() {
           )}
 
           {step === "pay" && (
-            <div className="space-y-4 text-center">
-              <p className="nav-link">Step 2 — Pay {money(subtotal)}</p>
-              <img src={pay.qrUrl} alt="Payment QR code" className="mx-auto w-56 rounded-lg" />
-              <div className="border border-border p-3 text-left text-sm">
-                <p><span className="text-muted-foreground">Name: </span>{pay.paymentName}</p>
-                <p className="mt-1 break-all"><span className="text-muted-foreground">Address: </span>{pay.paymentAddress}</p>
-                <button onClick={() => { navigator.clipboard?.writeText(pay.paymentAddress); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="mt-2 text-xs text-primary underline underline-offset-4">{copied ? "Copied!" : "Copy address"}</button>
+            <div className="space-y-5">
+              <Steps at={2} />
+              <div className="rounded-2xl border border-border bg-muted p-5 text-center">
+                <p className="text-xs uppercase tracking-widest text-muted-foreground">Amount to send</p>
+                <p className="mt-1 font-display text-4xl font-bold">{money(subtotal)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Send this exact amount</p>
               </div>
-              <p className="text-success text-sm font-medium">Pay with the QR code, then upload your payment screenshot. Orders without a receipt are not held.</p>
-              <label className="block cursor-pointer border border-dashed border-border p-4 text-sm">
+              <div className="rounded-2xl border border-border p-4 text-center">
+                <img src={pay.qrUrl} alt="Payment QR code" className="mx-auto w-full max-w-60 rounded-xl" />
+                <button
+                  onClick={async () => {
+                    try {
+                      const blob = await (await fetch(pay.qrUrl)).blob();
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url; a.download = "vice-payment-qr.jpg"; a.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    } catch { window.open(pay.qrUrl, "_blank"); }
+                  }}
+                  className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                >
+                  ⬇ Download QR code
+                </button>
+              </div>
+              <div className="space-y-2">
+                {([["Name", pay.paymentName, "name"], ["Payment address", pay.paymentAddress, "addr"]] as const).map(([label, value, key]) => (
+                  <div key={key} className="flex items-center gap-3 rounded-xl border border-border p-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs text-muted-foreground">{label}</p>
+                      <p className={`break-all font-medium ${key === "addr" ? "font-mono text-sm" : ""}`}>{value}</p>
+                    </div>
+                    <button
+                      onClick={() => { navigator.clipboard?.writeText(value); setCopied(key); setTimeout(() => setCopied(""), 1500); }}
+                      className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
+                    >
+                      {copied === key ? "Copied ✓" : "Copy"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <ol className="space-y-2 text-sm">
+                {["Download the QR or copy the address", "Send the exact amount in your payment app", "Upload your payment screenshot below"].map((t, i) => (
+                  <li key={t} className="flex items-center gap-3">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>
+                    {t}
+                  </li>
+                ))}
+              </ol>
+              <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-border p-5 text-center text-sm">
                 <input type="file" accept="image/*" className="hidden" onChange={(e) => pickReceipt(e.target.files?.[0])} />
-                {receipt ? <img src={receipt} alt="Your receipt" className="mx-auto max-h-48" /> : <span>Tap to upload receipt screenshot</span>}
+                {receipt ? <img src={receipt} alt="Your receipt" className="mx-auto max-h-48 rounded-lg" /> : <span className="block"><span className="block text-2xl">⬆</span><span className="font-semibold">Tap to upload screenshot</span><span className="block text-xs text-muted-foreground">PNG or JPG</span></span>}
                 {receipt && <span className="mt-2 block text-xs text-primary underline">Change screenshot</span>}
               </label>
+              <p className="text-center text-xs text-muted-foreground">Orders without a payment screenshot are not held.</p>
               {payErr && <p className="text-xs text-primary">{payErr}</p>}
             </div>
           )}
 
           {step === "checkout" && (
-            <div className="space-y-4">
-              <Field label="Name" error={errors.name}><input className="field" value={form.name} onChange={(e) => update("name", e.target.value)} autoComplete="name" /></Field>
-              <Field label="Phone" error={errors.phone}><input className="field" type="tel" inputMode="tel" placeholder="09XX XXX XXX" value={form.phone} onChange={(e) => update("phone", e.target.value)} autoComplete="tel" /></Field>
-              <Field label="Governorate" error={errors.governorate}>
-                <select className="field" value={form.governorate} onChange={(e) => update("governorate", e.target.value)}>
-                  <option value="">Select…</option>
-                  {GOVERNORATES.map((g) => <option key={g}>{g}</option>)}
-                </select>
-              </Field>
-              <Field label="Full address" error={errors.address}><textarea className="field min-h-20 py-3" value={form.address} onChange={(e) => update("address", e.target.value)} autoComplete="street-address" /></Field>
-              <Field label="Notes (optional)"><textarea className="field min-h-16 py-3" value={form.notes} onChange={(e) => update("notes", e.target.value)} /></Field>
+            <div className="space-y-5">
+              <Steps at={1} />
+              <section className="space-y-4 rounded-lg border border-border p-4">
+                <p className="nav-link">Contact</p>
+                <Field label="Name" error={errors.name}><input className="field" value={form.name} onChange={(e) => update("name", e.target.value)} autoComplete="name" /></Field>
+                <Field label="Phone" error={errors.phone}><input className="field" type="tel" inputMode="tel" placeholder="09XX XXX XXX" value={form.phone} onChange={(e) => update("phone", e.target.value)} autoComplete="tel" /></Field>
+              </section>
+              <section className="space-y-4 rounded-lg border border-border p-4">
+                <p className="nav-link">Delivery</p>
+                <Field label="Governorate" error={errors.governorate}>
+                  <select className="field" value={form.governorate} onChange={(e) => update("governorate", e.target.value)}>
+                    <option value="">Select…</option>
+                    {GOVERNORATES.map((g) => <option key={g}>{g}</option>)}
+                  </select>
+                </Field>
+                <Field label="Full address" error={errors.address}><textarea className="field min-h-20 py-3" value={form.address} onChange={(e) => update("address", e.target.value)} autoComplete="street-address" /></Field>
+                <Field label="Notes (optional)"><textarea className="field min-h-16 py-3" value={form.notes} onChange={(e) => update("notes", e.target.value)} /></Field>
+              </section>
             </div>
           )}
         </div>
@@ -361,6 +428,7 @@ export function CartDrawer() {
           </footer>
         )}
       </aside>
+      {printing && <ReceiptPrinter order={printing} onClose={() => setPrinting(null)} />}
     </>
   );
 }
@@ -408,18 +476,31 @@ function Line({ l }: { l: CartLine }) {
               );
             })}
           </div>
-          <div className="mt-3 grid grid-cols-[2.75rem_1fr_2.75rem] items-stretch border border-foreground/70">
-            <button onClick={() => cart.setQty(l.key, l.qty - 1)} disabled={l.qty <= 1} className="h-12 border-r border-border text-base transition hover:bg-foreground hover:text-background disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-foreground" aria-label="Less">−</button>
-            <div className="flex flex-col items-center justify-center">
-              <span key={l.qty} className="font-display text-xl font-semibold leading-none tabular-nums animate-in fade-in slide-in-from-bottom-1">{String(l.qty).padStart(2, "0")}</span>
-              <span className="mt-1 text-[9px] uppercase tracking-[.3em] text-muted-foreground">{l.qty === 1 ? "Piece" : "Pieces"}</span>
+          <div className="mt-3 flex items-center justify-between">
+            <div className="inline-flex h-8 items-center rounded-full border border-border bg-foreground/5">
+              <button onClick={() => cart.setQty(l.key, l.qty - 1)} disabled={l.qty <= 1} className="grid h-8 w-8 place-items-center rounded-full text-sm transition hover:bg-foreground/10 disabled:opacity-30" aria-label="Less">−</button>
+              <span key={l.qty} className="w-6 text-center text-xs font-semibold tabular-nums animate-in fade-in zoom-in-75">{l.qty}</span>
+              <button onClick={() => cart.setQty(l.key, Math.min(10, l.qty + 1))} disabled={l.qty >= 10} className="grid h-8 w-8 place-items-center rounded-full text-sm transition hover:bg-foreground/10 disabled:opacity-30" aria-label="More">+</button>
             </div>
-            <button onClick={() => cart.setQty(l.key, Math.min(10, l.qty + 1))} disabled={l.qty >= 10} className="h-12 border-l border-border text-base transition hover:bg-foreground hover:text-background disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-foreground" aria-label="More">+</button>
+            <button onClick={() => cart.remove(l.key)} className="text-[11px] uppercase tracking-[.2em] text-muted-foreground hover:text-primary">Remove</button>
           </div>
-          <button onClick={() => cart.remove(l.key)} className="mt-2 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Remove</button>
         </div>
       </div>
     </li>
+  );
+}
+
+function Steps({ at }: { at: 1 | 2 }) {
+  return (
+    <ol className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em]">
+      {["Details", "Pay"].map((t, i) => (
+        <li key={t} className={`flex flex-1 items-center gap-2 ${i + 1 <= at ? "text-foreground" : "text-muted-foreground"}`}>
+          <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] ${i + 1 <= at ? "bg-primary text-primary-foreground" : "border border-border"}`}>{i + 1}</span>
+          {t}
+          {i === 0 && <span className={`h-px flex-1 ${at > 1 ? "bg-primary" : "bg-border"}`} />}
+        </li>
+      ))}
+    </ol>
   );
 }
 
