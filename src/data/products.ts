@@ -161,7 +161,7 @@ export function loadCatalog(force = false): Promise<void> {
       dropName: r.drop_name ?? undefined, inStock: r.in_stock, comingSoon: r.coming_soon, badge: r.badge ?? undefined,
       description: r.description ?? undefined, details: (r.details as { label: string; value: string }[]) ?? [], salePrice: r.sale_price == null ? undefined : Number(r.sale_price),
     })));
-    bundles.splice(0, bundles.length, ...(br.data ?? []).map((b) => ({ id: b.id, name: b.name, productIds: b.product_ids ?? [], price: Number(b.price) })));
+    if (br.data?.length) bundles.splice(0, bundles.length, ...br.data.map((b) => ({ id: b.id, name: b.name, productIds: b.product_ids ?? [], price: Number(b.price) })));
     version++;
     subs.forEach((f) => f());
   })().catch(() => {});

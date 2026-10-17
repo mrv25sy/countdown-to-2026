@@ -98,19 +98,29 @@ export function ReceiptPrinter({ order, onClose }: { order: ReceiptOrder; onClos
 
         {phase === "ready" && (
           <>
-            <div className="confetti" aria-hidden>
-              {Array.from({ length: 28 }).map((_, i) => (
-                <span key={i} style={{ "--x": `${(i * 37) % 100}%`, "--d": `${(i % 7) * 60}ms`, "--r": `${(i * 53) % 360}deg` } as React.CSSProperties} className={`c${i % 4}`} />
-              ))}
-            </div>
-            <p className="mt-4 animate-pulse text-center text-xs font-semibold uppercase tracking-[.25em] text-muted-foreground">Tap receipt to tear off</p>
+            {(["l", "r"] as const).map((side) => (
+              <div key={side} className={`sparkle-burst sparkle-${side}`} aria-hidden>
+                {Array.from({ length: 14 }).map((_, i) => (
+                  <span key={i} className={`s${i % 3}`} style={{ "--a": `${-75 + i * 9}deg`, "--dist": `${120 + (i * 41) % 140}px`, "--d": `${(i % 5) * 70}ms`, "--sz": `${8 + (i * 7) % 12}px` } as React.CSSProperties} />
+                ))}
+              </div>
+            ))}
+            <p className="receipt-fade mt-4 text-center text-xs font-semibold uppercase tracking-[.25em] text-muted-foreground">Tap receipt to tear off</p>
           </>
         )}
 
-        <div className={`mt-5 grid grid-cols-2 gap-2 transition-opacity duration-500 ${phase === "printing" ? "pointer-events-none opacity-0" : "opacity-100"}`}>
-          <button onClick={download} className="btn btn-primary h-11 text-xs">⬇ Download</button>
-          <button onClick={onClose} className="h-11 rounded-full border border-border text-xs font-semibold uppercase tracking-widest">Done</button>
-        </div>
+        {phase !== "printing" && (
+          <div className="receipt-fade mt-5 grid grid-cols-2 gap-3" style={{ animationDelay: "150ms" }}>
+            <button onClick={download} className="receipt-btn receipt-btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14" /></svg>
+              Download
+            </button>
+            <button onClick={onClose} className="receipt-btn receipt-btn-ghost">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5 9-10" /></svg>
+              Done
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
