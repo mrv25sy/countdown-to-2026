@@ -121,6 +121,14 @@ CREATE TABLE public.orders (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX orders_user_id_idx ON public.orders(user_id);
+
+-- Sequential order codes: #VC-101, #VC-102, ... Postgres sequences never hand out the same number twice.
+CREATE SEQUENCE IF NOT EXISTS public.order_code_seq START 101;
+CREATE UNIQUE INDEX IF NOT EXISTS orders_order_code_key ON public.orders(order_code);
+CREATE OR REPLACE FUNCTION public.next_order_code() RETURNS text
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public AS
+$$ SELECT '#VC-' || nextval('public.order_code_seq')::text $$;
+GRANT EXECUTE ON FUNCTION public.next_order_code() TO anon, authenticated;
 GRANT INSERT ON public.orders TO anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.orders TO authenticated;
 GRANT ALL ON public.orders TO service_role;
@@ -206,3 +214,147 @@ ALTER TABLE public.product_favorites ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "own favorites read" ON public.product_favorites FOR SELECT TO authenticated USING (user_id = auth.uid());
 CREATE POLICY "own favorites insert" ON public.product_favorites FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
 CREATE POLICY "own favorites delete" ON public.product_favorites FOR DELETE TO authenticated USING (user_id = auth.uid());
+
+-- ===== Optional stock counts =====
+-- products.stock: NULL = unlimited. Orders subtract pieces; Canceled/Declined orders give them back.
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS stock integer CHECK (stock IS NULL OR stock >= 0);
+
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS size_stock jsonb;
+
+CREATE OR REPLACE FUNCTION public.order_stock_apply(_items jsonb, _sign integer) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE line jsonb; pc jsonb; q integer; sz text;
+BEGIN
+  FOR line IN SELECT * FROM jsonb_array_elements(COALESCE(_items, '[]'::jsonb)) LOOP
+    IF jsonb_typeof(line->'pieces') <> 'array' THEN CONTINUE; END IF;
+    q := COALESCE((line->>'qty')::integer, 1);
+    FOR pc IN SELECT * FROM jsonb_array_elements(line->'pieces') LOOP
+      sz := COALESCE(pc->>'size', '');
+      -- Per-size stock when this size is listed
+      UPDATE public.products
+         SET size_stock = jsonb_set(size_stock, ARRAY[sz], to_jsonb(GREATEST((size_stock->>sz)::integer - _sign * q, 0)))
+       WHERE id = pc->>'productId' AND size_stock ? sz;
+      -- Otherwise whole-product stock
+      UPDATE public.products
+         SET stock = GREATEST(stock - _sign * q, 0)
+       WHERE id = pc->>'productId' AND stock IS NOT NULL AND NOT (COALESCE(size_stock, '{}'::jsonb) ? sz);
+      -- Sold out when nothing is left anywhere; back in stock when pieces return
+      UPDATE public.products p
+         SET in_stock = CASE
+           WHEN (p.stock IS NOT NULL AND p.stock = 0 AND p.size_stock IS NULL)
+             OR (p.size_stock IS NOT NULL AND NOT EXISTS (SELECT 1 FROM jsonb_each_text(p.size_stock) e WHERE e.value::integer > 0)
+                 AND jsonb_array_length(to_jsonb(p.sizes)) <= (SELECT count(*) FROM jsonb_object_keys(p.size_stock))) THEN false
+           WHEN _sign < 0 AND NOT p.coming_soon THEN true ELSE p.in_stock END
+       WHERE p.id = pc->>'productId' AND (p.stock IS NOT NULL OR p.size_stock IS NOT NULL);
+    END LOOP;
+  END LOOP;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.order_stock_apply(jsonb, integer) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.order_stock_trigger() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE was_out boolean; is_out boolean;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status NOT IN ('Canceled', 'Declined') THEN PERFORM public.order_stock_apply(NEW.items, 1); END IF;
+    RETURN NEW;
+  END IF;
+  was_out := OLD.status IN ('Canceled', 'Declined');
+  is_out := NEW.status IN ('Canceled', 'Declined');
+  IF NOT was_out AND is_out THEN PERFORM public.order_stock_apply(OLD.items, -1);
+  ELSIF was_out AND NOT is_out THEN PERFORM public.order_stock_apply(NEW.items, 1); END IF;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS orders_stock ON public.orders;
+CREATE TRIGGER orders_stock AFTER INSERT OR UPDATE OF status ON public.orders
+  FOR EACH ROW EXECUTE FUNCTION public.order_stock_trigger();
+
+-- ORDER ACCESS TOKENS (run once) ----------------------------------------
+-- Order lookups/cancels require the per-order secret token (or ownership), not just the guessable order code.
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS access_token uuid NOT NULL DEFAULT gen_random_uuid();
+CREATE UNIQUE INDEX IF NOT EXISTS orders_access_token_key ON public.orders(access_token);
+DROP FUNCTION IF EXISTS public.order_statuses(text[]);
+DROP FUNCTION IF EXISTS public.cancel_order(text);
+CREATE OR REPLACE FUNCTION public.order_statuses(tokens uuid[]) RETURNS TABLE(order_code text, status text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+$$ SELECT o.order_code, o.status FROM public.orders o WHERE o.access_token = ANY(tokens) LIMIT 100 $$;
+CREATE OR REPLACE FUNCTION public.cancel_order(code text, token uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public AS
+$$ UPDATE public.orders SET status = 'Canceled'
+   WHERE order_code = code AND lower(status) = 'pending'
+     AND ((token IS NOT NULL AND access_token = token) OR (auth.uid() IS NOT NULL AND user_id = auth.uid())) $$;
+REVOKE ALL ON FUNCTION public.order_statuses(uuid[]), public.cancel_order(text, uuid) FROM public;
+GRANT EXECUTE ON FUNCTION public.order_statuses(uuid[]), public.cancel_order(text, uuid) TO anon, authenticated;
+
+-- Server-side order total check. Run once in your database's SQL editor.
+-- Every new order's total is recomputed from the real product/bundle prices and the
+-- coupon rules in store_settings.coupons_json; a mismatching total is rejected.
+CREATE OR REPLACE FUNCTION public.verify_order_total() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  it jsonb; c jsonb; cats jsonb;
+  unit numeric; qty int; cat text;
+  subtotal numeric := 0; elig_items int := 0; elig_total numeric := 0; all_items int := 0;
+  discount numeric := 0; code text; cust int; expected numeric;
+BEGIN
+  FOR it IN SELECT * FROM jsonb_array_elements(COALESCE(NEW.items, '[]'::jsonb)) LOOP
+    IF it->>'kind' = 'coupon' THEN code := upper(it->>'code'); CONTINUE; END IF;
+    IF it->>'kind' NOT IN ('single', 'bundle') THEN CONTINUE; END IF;
+    qty := GREATEST(1, COALESCE((it->>'qty')::int, 1));
+    IF it->>'kind' = 'bundle' THEN
+      SELECT price INTO unit FROM bundles WHERE id = it->>'bundleId';
+      cat := 'bundle';
+    ELSE
+      SELECT CASE WHEN sale_price IS NOT NULL AND sale_price < price THEN sale_price ELSE price END, category
+        INTO unit, cat FROM products WHERE id = it->'pieces'->0->>'productId';
+    END IF;
+    IF unit IS NULL THEN RAISE EXCEPTION 'PRICE_MISMATCH: unknown item'; END IF;
+    subtotal := subtotal + unit * qty;
+    all_items := all_items + qty;
+    it := jsonb_set(it, '{cat}', to_jsonb(cat));
+    -- remember lines for coupon eligibility
+    PERFORM set_config('vice.lines', COALESCE(current_setting('vice.lines', true), '') || cat || ':' || qty || ':' || (unit * qty) || ';', true);
+  END LOOP;
+
+  IF code IS NOT NULL THEN
+    SELECT e INTO c FROM store_settings s, jsonb_array_elements(s.value::jsonb) e
+      WHERE s.key = 'coupons_json' AND upper(e->>'code') = code LIMIT 1;
+    IF c IS NULL OR NOT COALESCE((c->>'active')::boolean, false) THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
+    IF c->>'startsAt' IS NOT NULL AND now() < (c->>'startsAt')::timestamptz THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
+    IF c->>'endsAt' IS NOT NULL AND now() > (c->>'endsAt')::timestamptz THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
+    IF auth.uid() IS NOT NULL THEN
+      cust := (('x' || substr(replace(auth.uid()::text, '-', ''), 1, 8))::bit(32)::bigint & 4294967295) % 90000 + 10000;
+    END IF;
+    IF jsonb_array_length(COALESCE(c->'customerIds', '[]')) > 0 AND (cust IS NULL OR NOT (c->'customerIds') @> to_jsonb(cust)) THEN
+      RAISE EXCEPTION 'COUPON_INVALID';
+    END IF;
+    IF COALESCE((c->>'oncePerCustomer')::boolean, false) THEN
+      IF auth.uid() IS NULL OR EXISTS (SELECT 1 FROM orders o, jsonb_array_elements(o.items) x
+          WHERE o.user_id = auth.uid() AND x->>'kind' = 'coupon' AND upper(x->>'code') = code) THEN
+        RAISE EXCEPTION 'COUPON_INVALID';
+      END IF;
+    END IF;
+    cats := COALESCE(c->'categories', '[]');
+    SELECT COALESCE(sum(split_part(l, ':', 2)::int), 0), COALESCE(sum(split_part(l, ':', 3)::numeric), 0)
+      INTO elig_items, elig_total
+      FROM unnest(string_to_array(current_setting('vice.lines', true), ';')) l
+      WHERE l <> '' AND (jsonb_array_length(cats) = 0 OR cats ? split_part(l, ':', 1));
+    IF elig_items = 0 OR elig_items < COALESCE((c->>'minItems')::int, 0)
+       OR subtotal < COALESCE((c->>'minSpend')::numeric, 0) THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
+    IF c->>'type' = 'percent' THEN discount := round(elig_total * LEAST(100, (c->>'value')::numeric) / 100);
+    ELSE discount := LEAST(elig_total, (c->>'value')::numeric); END IF;
+  END IF;
+  PERFORM set_config('vice.lines', '', true);
+
+  expected := GREATEST(0, subtotal - GREATEST(0, discount));
+  IF abs(COALESCE(NEW.total, -1) - expected) > 0.01 THEN
+    RAISE EXCEPTION 'PRICE_MISMATCH: expected %', expected;
+  END IF;
+  NEW.total := expected;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS verify_order_total ON public.orders;
+CREATE TRIGGER verify_order_total BEFORE INSERT ON public.orders
+  FOR EACH ROW EXECUTE FUNCTION public.verify_order_total();
