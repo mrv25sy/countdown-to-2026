@@ -61,13 +61,15 @@ export function ProductCard({ p }: { p: Product }) {
   void onHome;
   return (
     <article className="group relative flex flex-col">
-      <Link to="/product/$id" params={{ id: p.id }} className="relative block aspect-square overflow-hidden bg-muted">
+      <Link to="/product/$id" params={{ id: p.id }} className="relative block aspect-[4/5] overflow-hidden bg-muted">
         <img src={imgs[0]} alt={p.name} loading="lazy" width={768} height={768} className={`h-full w-full object-cover transition-all duration-700 group-hover:scale-[1.03] ${back ? "group-hover:opacity-0" : ""} ${soon ? "scale-110 blur-[7px]" : ""}`} />
         {back && <img src={back} alt={`${p.name} back view`} loading="lazy" width={768} height={768} className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-100" />}
         {soon && <SoonLock />}
         {!soon && (!available || onSale(p) || p.badge) && (
-          <span className="absolute left-3 top-3 text-[10px] font-medium uppercase tracking-[.12em] text-foreground sm:text-xs">
-            {!available ? "Sold out" : onSale(p) ? "Sale" : p.badge}
+          <span className="absolute left-2 top-2 flex flex-col items-start gap-1">
+            {p.badge && <span className="bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.12em] text-primary-foreground">{p.badge}</span>}
+            {!available && <span className="bg-background/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.12em] text-foreground">Sold out</span>}
+            {available && onSale(p) && <span className="bg-destructive px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.12em] text-destructive-foreground">Sale</span>}
           </span>
         )}
       </Link>
@@ -75,8 +77,8 @@ export function ProductCard({ p }: { p: Product }) {
       <div className="flex flex-col gap-1.5 pt-3 sm:pt-4">
         <h3 className="line-clamp-1 text-xs font-normal uppercase tracking-wide sm:text-sm"><Link to="/product/$id" params={{ id: p.id }} className="hover:underline">{p.name}</Link></h3>
         <p className="flex items-baseline gap-2 text-xs sm:text-sm">
-          <span className="text-foreground">{price(finalPrice(p))}</span>
-          {onSale(p) && <span className="text-muted-foreground line-through">{price(p.price)}</span>}
+          {onSale(p) && <span className="text-foreground/90 line-through opacity-90">{price(p.price)}</span>}
+          <span className={`text-foreground ${onSale(p) ? "font-bold" : ""}`}>{price(finalPrice(p))}</span>
         </p>
         {p.colors.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-2.5">
@@ -86,6 +88,13 @@ export function ProductCard({ p }: { p: Product }) {
             ))}
           </div>
         )}
+        {!soon && (available && (p.sizes.length <= 1) ? (
+          <button type="button" onClick={() => cart.addProduct(p, { color: shown?.name })} className="btn btn-primary mt-2 h-10 w-full text-[10px] sm:text-xs">Add to cart</button>
+        ) : available ? (
+          <Link to="/product/$id" params={{ id: p.id }} className="btn btn-primary mt-2 h-10 w-full text-[10px] sm:text-xs">Add to cart</Link>
+        ) : (
+          <button type="button" disabled className="btn btn-ghost mt-2 h-10 w-full text-[10px] opacity-50 sm:text-xs">Sold out</button>
+        ))}
       </div>
     </article>
   );
