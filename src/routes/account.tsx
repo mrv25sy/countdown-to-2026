@@ -93,6 +93,7 @@ function ChangePassword({ email }: { email: string }) {
 
 function AuthForm() {
   const [mode, setMode] = useState<"in" | "up">("in");
+  const [chosen, setChosen] = useState(false);
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -135,9 +136,11 @@ function AuthForm() {
     setMsg(error ? error.message : "New confirmation email sent.");
   };
   if (codeStep) return (
-    <div className="space-y-4 border border-border p-6">
-      <h1 className="font-display text-3xl font-bold uppercase">Check your email</h1>
-      <p className="text-sm text-muted-foreground">We sent a confirmation link to <span className="font-semibold text-foreground">{email}</span>. Open it and tap <span className="font-semibold text-foreground">Confirm email address</span> to activate your account. Check your spam folder if you don't see it.</p>
+    <div className="space-y-4 border border-border p-8 text-center">
+      <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary text-2xl text-primary-foreground">✓</div>
+      <h1 className="font-display text-4xl font-bold uppercase">Welcome to the family</h1>
+      <p className="text-sm font-semibold uppercase tracking-[.2em]">Confirm your account</p>
+      <p className="text-sm text-muted-foreground">A confirmation link has been sent to your email: <span className="block pt-1 text-base font-semibold text-foreground">{email}</span></p>
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
       <div className="flex justify-between text-sm">
         <button type="button" onClick={resend} className="text-primary underline">Resend email</button>
@@ -145,9 +148,30 @@ function AuthForm() {
       </div>
     </div>
   );
+  if (!chosen) return (
+    <div className="space-y-6 border border-border p-8 text-center">
+      <p className="text-xs uppercase tracking-[.3em] text-muted-foreground">Join Vice</p>
+      <h1 className="font-display text-4xl font-bold uppercase leading-none">How do you want to continue?</h1>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button type="button" onClick={() => { setMode("up"); setChosen(true); }} className="group border-2 border-primary bg-primary p-5 text-left text-primary-foreground transition hover:-translate-y-0.5">
+          <span className="block text-lg font-bold uppercase">Sign up with email</span>
+          <span className="mt-1 block text-xs opacity-80">Save details, track orders, favourites</span>
+        </button>
+        <Link to="/shop" search={{ filter: "all", sort: "newest" } as any} className="border-2 border-border p-5 text-left transition hover:-translate-y-0.5 hover:border-foreground">
+          <span className="block text-lg font-bold uppercase">Stay as guest</span>
+          <span className="mt-1 block text-xs text-muted-foreground">Shop and order without an account</span>
+        </Link>
+      </div>
+      <button type="button" onClick={() => { setMode("in"); setChosen(true); }} className="text-sm text-primary underline">Already have an account? Sign in</button>
+    </div>
+  );
   return (
     <form onSubmit={submit} className="space-y-4 border border-border p-6">
-      <h1 className="font-display text-3xl font-bold uppercase">{mode === "in" ? "Sign in" : "Create account"}</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="font-display text-3xl font-bold uppercase">{mode === "in" ? "Sign in" : "Create account"}</h1>
+        <button type="button" onClick={() => { setChosen(false); setUpStep(1); setMsg(""); }} className="text-xs text-muted-foreground underline">← Options</button>
+      </div>
+      {mode === "up" && <div className="grid grid-cols-2 gap-1">{[1, 2].map((s) => <span key={s} className={`h-1 ${upStep >= s ? "bg-primary" : "bg-border"}`} />)}</div>}
       {mode === "up" && upStep === 1 && (<>
         <p className="text-xs uppercase tracking-[.2em] text-muted-foreground">Step 1 of 2 · About you</p>
         <input className={input} required placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} />
