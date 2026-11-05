@@ -118,7 +118,7 @@ function RootComponent() {
         <main key={pathname} className="page-in">
           <Outlet />
         </main>
-        {!pathname.startsWith("/admin") && <Footer />}
+        {!pathname.startsWith("/admin") && <Footer hideInfo={pathname.startsWith("/account")} />}
       </div>
       {!pathname.startsWith("/admin") && <CartDrawer />}
     </QueryClientProvider>
