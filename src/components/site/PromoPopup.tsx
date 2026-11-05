@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useExtras } from "@/lib/site-extras";
 
@@ -8,19 +8,12 @@ const SEEN = "vice-popup-closed";
 export function PromoPopup() {
   const { popup, ready } = useExtras();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState(false);
+  const tab = true;
   const [copied, setCopied] = useState(false);
   const sig = `${popup.headline}|${popup.coupon}`;
 
-  useEffect(() => {
-    if (!ready || !popup.enabled) return;
-    if (sessionStorage.getItem(SEEN) === sig) { setTab(true); return; }
-    const t = setTimeout(() => setOpen(true), Math.max(0, popup.delay) * 1000);
-    return () => clearTimeout(t);
-  }, [ready, popup.enabled, popup.delay, sig]);
-
   if (!ready || !popup.enabled) return null;
-  const close = () => { setOpen(false); setTab(true); sessionStorage.setItem(SEEN, sig); };
+  const close = () => { setOpen(false); sessionStorage.setItem(SEEN, sig); };
   const copy = () => { navigator.clipboard?.writeText(popup.coupon); setCopied(true); setTimeout(() => setCopied(false), 1500); };
 
   return (

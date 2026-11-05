@@ -4,10 +4,10 @@ import { Logo } from "./Logo";
 
 const WHATSAPP_CHAT = `https://wa.me/${PHONE_NUMBER.replace(/\D/g, "")}?text=${encodeURIComponent("Hi Vice!")}`;
 
-export function Footer() {
+export function Footer({ hideInfo = false }: { hideInfo?: boolean }) {
   return (
     <>
-    <section aria-label="Store info" className="border-t border-border">
+    {!hideInfo && <section aria-label="Store info" className="border-t border-border">
       <div className="mx-auto grid max-w-7xl gap-8 px-5 py-10 text-center sm:grid-cols-3 md:px-8">
         {[
           ["Ships within 10–12 days", "To all Syrian governorates"],
@@ -20,7 +20,7 @@ export function Footer() {
           </div>
         ))}
       </div>
-    </section>
+    </section>}
     <footer className="relative overflow-hidden border-t border-border pt-10">
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 md:flex-row md:items-center md:justify-between md:px-8">
         <Logo className="h-9 w-5 shrink-0" />
