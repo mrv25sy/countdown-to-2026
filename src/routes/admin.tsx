@@ -1,3 +1,4 @@
+import { PromoTab } from "@/components/admin/PromoTab";
 import { ColorsEditor } from "@/components/admin/ColorsEditor";
 import { PaymentTab } from "@/components/admin/PaymentTab";
 import type { Color } from "@/data/products";
@@ -107,7 +108,7 @@ type BundleRow = { id: string; name: string; product_ids: string[]; price: numbe
 type OrderRow = { id: string; order_code: string; name: string; phone: string; governorate: string; address: string; notes: string | null; items: unknown; total: number; status: string; created_at: string };
 
 function Dashboard({ email }: { email: string }) {
-  const [tab, setTab] = useState<"analytics" | "products" | "bundles" | "orders" | "drops" | "sections" | "banners" | "instagram" | "inbox" | "customers" | "coupons" | "sizes" | "payment">("orders");
+  const [tab, setTab] = useState<"analytics" | "products" | "bundles" | "orders" | "drops" | "sections" | "banners" | "instagram" | "inbox" | "customers" | "coupons" | "sizes" | "payment" | "promo">("orders");
   const [rk, setRk] = useState(0);
   return (
     <div className="mx-auto w-full max-w-6xl overflow-x-hidden px-4 py-8 sm:px-5 sm:py-12">
@@ -123,14 +124,14 @@ function Dashboard({ email }: { email: string }) {
       <div className="mb-6 sm:hidden">
         <label className={label}>Section</label>
         <select value={tab} onChange={(e) => setTab(e.target.value as typeof tab)} className="h-12 w-full border border-border bg-background px-3 text-sm font-semibold uppercase outline-none focus:border-primary">
-          {(["analytics", "orders", "customers", "coupons", "products", "drops", "bundles", "sections", "banners", "sizes", "payment", "instagram", "inbox"] as const).map((t) => (
-            <option key={t} value={t}>{t === "products" ? "Designs" : t === "inbox" ? "Messages" : t === "sizes" ? "Size guides" : t.charAt(0).toUpperCase() + t.slice(1)}</option>
+          {(["analytics", "orders", "customers", "coupons", "products", "drops", "bundles", "sections", "banners", "sizes", "payment", "promo", "instagram", "inbox"] as const).map((t) => (
+            <option key={t} value={t}>{t === "products" ? "Designs" : t === "inbox" ? "Messages" : t === "sizes" ? "Size guides" : t === "promo" ? "Top bar & popup" : t.charAt(0).toUpperCase() + t.slice(1)}</option>
           ))}
         </select>
       </div>
       <div className="mb-8 hidden gap-2 overflow-x-auto border-b border-border sm:flex">
-        {(["analytics", "orders", "customers", "coupons", "products", "drops", "bundles", "sections", "banners", "sizes", "payment", "instagram", "inbox"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`nav-link -mb-px whitespace-nowrap border-b-2 px-4 py-3 ${tab === t ? "border-primary text-foreground" : "border-transparent"}`}>{t === "products" ? "Designs" : t === "inbox" ? "Messages" : t === "sizes" ? "Size guides" : t}</button>
+        {(["analytics", "orders", "customers", "coupons", "products", "drops", "bundles", "sections", "banners", "sizes", "payment", "promo", "instagram", "inbox"] as const).map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={`nav-link -mb-px whitespace-nowrap border-b-2 px-4 py-3 ${tab === t ? "border-primary text-foreground" : "border-transparent"}`}>{t === "products" ? "Designs" : t === "inbox" ? "Messages" : t === "sizes" ? "Size guides" : t === "promo" ? "Top bar & popup" : t}</button>
         ))}
       </div>
       {tab === "products" && <ProductsTab key={rk} />}
@@ -145,6 +146,7 @@ function Dashboard({ email }: { email: string }) {
       {tab === "coupons" && <CouponsTab key={rk} />}
       {tab === "sizes" && <SizeGuidesTab key={rk} />}
       {tab === "payment" && <PaymentTab key={rk} />}
+      {tab === "promo" && <PromoTab key={rk} />}
       {tab === "customers" && <CustomersTab key={rk} onMessage={(n) => { sessionStorage.setItem("vice-msg-to", "#" + n); setTab("inbox"); }} />}
     </div>
   );

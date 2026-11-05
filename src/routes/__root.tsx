@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { Background } from "@/components/site/Background";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
+import { PromoPopup } from "@/components/site/PromoPopup";
 import { Navbar } from "@/components/site/Navbar";
 import { Footer } from "@/components/site/Footer";
 import { CartDrawer } from "@/components/site/CartDrawer";
@@ -112,6 +113,7 @@ function RootComponent() {
       <Background />
       <div className="relative z-10">
         {!pathname.startsWith("/admin") && <AnnouncementBar />}
+        {!pathname.startsWith("/admin") && <PromoPopup />}
         {!pathname.startsWith("/admin") && <Navbar />}
         <main key={pathname} className="page-in">
           <Outlet />
