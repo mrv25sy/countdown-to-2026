@@ -5,6 +5,14 @@ import { supabase } from "@/lib/store-client";
 import { storeClient } from "@/lib/store-client";
 
 const SY_PHONE = /^09\d{8}$/;
+// Accepts 09XXXXXXXX, +9639XXXXXXXX or 009639XXXXXXXX and stores every form as 09XXXXXXXX.
+function normPhone(raw: string) {
+  let d = raw.replace(/\D/g, "");
+  if (d.startsWith("00963")) d = d.slice(5);
+  else if (d.startsWith("963")) d = d.slice(3);
+  if (d.length === 9 && d.startsWith("9")) d = "0" + d;
+  return d;
+}
 // Account phone numbers are unique; checkout phone entry is never checked here.
 async function phoneTaken(phone: string, exclude?: string) {
   const { data, error } = await (storeClient.rpc as any)("phone_taken", { p_phone: phone.replace(/\D/g, ""), p_exclude: exclude ?? null });
@@ -17,6 +25,7 @@ import { useFavorites } from "@/components/site/FavoriteButton";
 import { ProductCard } from "@/components/site/Sections";
 import { getProduct, loadCatalog } from "@/data/products";
 import { customerNumber } from "@/lib/coupons";
+import { Logo } from "@/components/site/Logo";
 
 export const Route = createFileRoute("/account")({
   ssr: false,
@@ -46,10 +55,22 @@ function AccountPage() {
   }, []);
   if (!ready) return <div className="p-10 text-center text-muted-foreground">Loading…</div>;
   return (
-    <main className="mx-auto max-w-2xl px-5 py-12">
-      {session ? <Profile session={session} /> : <><AuthForm /><DeviceOrders /></>}
-      <p className="mt-10 text-center text-sm text-muted-foreground">An account is optional — you can always order as a guest. <Link to="/" hash="drops" className="text-primary underline">Back to shop</Link></p>
-    </main>
+    <div className="min-h-screen">
+      <header className="flex items-center justify-between border-b border-border px-5 py-4">
+        <Link to="/" aria-label="Vice home"><Logo className="h-8 w-auto" /></Link>
+        {session ? (
+          <div className="flex items-center gap-3">
+            <span className="hidden text-sm text-muted-foreground sm:inline">{session.user.user_metadata?.["full_name"] || session.user.email}</span>
+            <button onClick={() => supabase.auth.signOut()} className="border border-border px-3 py-1.5 text-xs font-semibold uppercase hover:bg-muted">Sign out</button>
+          </div>
+        ) : (
+          <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">← Back to shop</Link>
+        )}
+      </header>
+      <main className={`mx-auto px-5 py-12 ${session ? "max-w-3xl" : "max-w-md"}`}>
+        {session ? <Profile session={session} /> : <><AuthForm /><DeviceOrders /></>}
+      </main>
+    </div>
   );
 }
 
@@ -103,14 +124,11 @@ const phoneEmail = (phone: string) => `${phone.replace(/\D/g, "")}@phone.vice-st
 
 function AuthForm() {
   const [mode, setMode] = useState<"in" | "up">("in");
-  const [chosen, setChosen] = useState(false);
   const [login, setLogin] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [birthday, setBirthday] = useState("");
-  const [gender, setGender] = useState<"" | "male" | "female">("");
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState("");
   const [msg, setMsg] = useState("");
@@ -138,7 +156,7 @@ function AuthForm() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setMsg("");
     if (mode === "in") {
-      const id = login.trim();
+      const id = login.includes("@") ? login.trim() : normPhone(login);
       if (!id.includes("@") && !SY_PHONE.test(id)) return setMsg("Enter your email, or your phone number (10 digits starting with 09).");
       setBusy(true);
       const { error } = await supabase.auth.signInWithPassword({ email: id.includes("@") ? id : phoneEmail(id), password: pw });
@@ -149,19 +167,18 @@ function AuthForm() {
     const em = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return setMsg("Enter a valid email address.");
     if (!name.trim()) return setMsg("Enter your full name.");
-    if (!SY_PHONE.test(phone)) return setMsg("Phone must be a Syrian mobile number: 10 digits starting with 09.");
-    if (!birthday) return setMsg("Enter your birthday.");
-    if (!gender) return setMsg("Choose male or female.");
+    const ph = normPhone(phone);
+    if (!SY_PHONE.test(ph)) return setMsg("Enter a Syrian mobile number, e.g. 09XXXXXXXX or +9639XXXXXXXX.");
     if (pw.length < 6) return setMsg("Password must be at least 6 characters.");
     if (pw !== pw2) return setMsg("Passwords do not match.");
     setBusy(true);
-    if (await phoneTaken(phone)) { setBusy(false); return setMsg("This phone number already has an account. Sign in instead."); }
-    const meta = { full_name: name.trim(), phone, gender, birthday };
+    if (await phoneTaken(ph)) { setBusy(false); return setMsg("This phone number already has an account. Sign in instead."); }
+    const meta = { full_name: name.trim(), phone: ph };
     const { data, error } = await supabase.auth.signUp({ email: em, password: pw, options: { data: meta, emailRedirectTo: back() } });
     if (error) { setBusy(false); return setMsg(/already|registered|exists/i.test(error.message) ? "This email already has an account. Sign in instead." : error.message); }
     const session = data.session;
     if (session && data.user) {
-      await storeClient.from("profiles").upsert({ id: data.user.id, full_name: meta.full_name, phone, updated_at: new Date().toISOString() }, { onConflict: "id" });
+      await storeClient.from("profiles").upsert({ id: data.user.id, full_name: meta.full_name, phone: ph, updated_at: new Date().toISOString() }, { onConflict: "id" });
       void (supabase.rpc as any)("claim_orders", { tokens: [] });
     }
     setBusy(false);
@@ -184,58 +201,35 @@ function AuthForm() {
       </div>
     </div>
   );
-  if (!chosen) return (
-    <div className="space-y-5 text-center">
-      <h1 className="font-display text-4xl font-bold uppercase">Welcome</h1>
-      <p className="text-sm text-muted-foreground">Sign in to see all your orders, or keep shopping as a guest.</p>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <button type="button" onClick={() => { setMode("in"); setChosen(true); }} className="border-2 border-primary bg-primary p-5 text-left text-primary-foreground transition hover:-translate-y-0.5">
-          <span className="block text-lg font-bold uppercase">Sign in</span>
-          <span className="mt-1 block text-xs opacity-80">Email, Google or phone</span>
-        </button>
-        <button type="button" onClick={() => { setMode("up"); setChosen(true); }} className="border-2 border-foreground p-5 text-left transition hover:-translate-y-0.5">
-          <span className="block text-lg font-bold uppercase">Sign up</span>
-          <span className="mt-1 block text-xs text-muted-foreground">Track orders, favourites</span>
-        </button>
-        <Link to="/" hash="drops" className="border-2 border-border p-5 text-left transition hover:-translate-y-0.5 hover:border-foreground">
-          <span className="block text-lg font-bold uppercase">Not now</span>
-          <span className="mt-1 block text-xs text-muted-foreground">Continue as guest</span>
-        </Link>
-      </div>
-    </div>
-  );
   return (
-    <form onSubmit={submit} className="space-y-4 border border-border p-6">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-3xl font-bold uppercase">{mode === "in" ? "Sign in" : "Create account"}</h1>
-        <button type="button" onClick={() => { setChosen(false); setMsg(""); }} className="text-xs text-muted-foreground underline">← Options</button>
+    <div className="space-y-6">
+      <div className="text-center">
+        <h1 className="font-display text-4xl font-bold uppercase">{mode === "in" ? "Welcome back" : "Join the family"}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{mode === "in" ? "Sign in to track orders and favourites." : "Create your account in a few seconds."}</p>
       </div>
-      {googleBtn}
-      <div className="flex items-center gap-3 text-xs uppercase tracking-[.2em] text-muted-foreground"><span className="h-px flex-1 bg-border" />or with email<span className="h-px flex-1 bg-border" /></div>
-      {mode === "in" ? (
-        <input className={input} required placeholder="Email or phone (09XXXXXXXX)" autoComplete="username" value={login} onChange={(e) => setLogin(e.target.value.trim())} />
-      ) : (<>
-        <input className={input} type="email" required placeholder="Email (you@gmail.com)" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} />
-        <input className={input} required placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} />
-        <input className={input} type="tel" required placeholder="Phone number (09XXXXXXXX)" inputMode="tel" maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} />
-        <label className="block text-xs uppercase tracking-[.2em] text-muted-foreground">Birthday
-          <input className={`${input} mt-1`} type="date" required max={new Date().toISOString().slice(0, 10)} value={birthday} onChange={(e) => setBirthday(e.target.value)} />
-        </label>
-        <div className="grid grid-cols-2 gap-2">
-          {(["male", "female"] as const).map((g) => (
-            <button key={g} type="button" onClick={() => setGender(g)} className={`h-11 border text-sm font-semibold uppercase ${gender === g ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{g === "male" ? "Male" : "Female"}</button>
+      <form onSubmit={submit} className="space-y-4 border border-border bg-background/60 p-6 backdrop-blur">
+        <div className="grid grid-cols-2 border border-border p-1 text-sm font-semibold uppercase">
+          {(["in", "up"] as const).map((m) => (
+            <button key={m} type="button" onClick={() => { setMode(m); setMsg(""); }} className={`py-2 transition ${mode === m ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}>{m === "in" ? "Sign in" : "Sign up"}</button>
           ))}
         </div>
-      </>)}
-      <input className={input} type="password" required minLength={6} placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} />
-      {mode === "up" && <input className={input} type="password" required minLength={6} placeholder="Confirm password" value={pw2} onChange={(e) => setPw2(e.target.value)} />}
-      {mode === "in" && <button type="button" onClick={forgot} className="text-xs text-muted-foreground underline">Forgot password?</button>}
-      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
-      <button disabled={busy} className="w-full bg-primary py-3 font-semibold uppercase text-primary-foreground disabled:opacity-60">{busy ? "…" : mode === "in" ? "Sign in" : "Create account"}</button>
-      <button type="button" onClick={() => { setMode(mode === "in" ? "up" : "in"); setMsg(""); }} className="w-full text-sm text-primary underline">
-        {mode === "in" ? "No account? Create one" : "Have an account? Sign in"}
-      </button>
-    </form>
+        {googleBtn}
+        <div className="flex items-center gap-3 text-xs uppercase tracking-[.2em] text-muted-foreground"><span className="h-px flex-1 bg-border" />or continue with email<span className="h-px flex-1 bg-border" /></div>
+        {mode === "in" ? (
+          <input className={input} required placeholder="Email or phone" autoComplete="username" value={login} onChange={(e) => setLogin(e.target.value)} />
+        ) : (<>
+          <input className={input} required placeholder="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className={input} type="email" required placeholder="Email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} />
+          <input className={input} type="tel" required placeholder="Phone (09… or +963 9…)" inputMode="tel" maxLength={16} value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+ ]/g, ""))} />
+        </>)}
+        <input className={input} type="password" required minLength={6} placeholder="Password" autoComplete={mode === "in" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} />
+        {mode === "up" && <input className={input} type="password" required minLength={6} placeholder="Confirm password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />}
+        {mode === "in" && <div className="text-right"><button type="button" onClick={forgot} className="text-xs text-muted-foreground underline">Forgot password?</button></div>}
+        {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+        <button disabled={busy} className="w-full bg-primary py-3 font-semibold uppercase text-primary-foreground disabled:opacity-60">{busy ? "…" : mode === "in" ? "Sign in" : "Create account"}</button>
+      </form>
+      <p className="text-center text-sm text-muted-foreground">Just browsing? <Link to="/" hash="drops" className="underline hover:text-foreground">Continue as guest</Link></p>
+    </div>
   );
 }
 
@@ -307,7 +301,7 @@ function Profile({ session }: { session: Session }) {
   };
   useEffect(() => { void load(); }, [uid]);
   const save = async (next = p, quiet = false) => {
-    const ph = next.phone.replace(/\D/g, "");
+    const ph = next.phone ? normPhone(next.phone) : "";
     if (ph && !SY_PHONE.test(ph)) { setSaved("Phone must be 10 digits starting with 09."); return; }
     if (ph && (await phoneTaken(ph, uid))) { setSaved("This phone number is already linked to another account."); return; }
     const clean = { full_name: next.full_name.trim(), phone: ph, governorate: next.governorate, address: next.address.trim(), avatar_url: next.avatar_url };
@@ -342,10 +336,14 @@ function Profile({ session }: { session: Session }) {
   const initials = (p.full_name || session.user.email || "?").slice(0, 1).toUpperCase();
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-3xl font-bold uppercase">My profile</h1>
-        <button onClick={() => supabase.auth.signOut()} className="text-sm text-primary underline">Sign out</button>
-      </div>
+      <section className="border border-border bg-foreground p-6 text-background">
+        <h1 className="font-display text-3xl font-bold uppercase">Welcome back{p.full_name ? `, ${p.full_name.split(" ")[0]}` : ""}!</h1>
+        <p className="mt-1 text-sm opacity-80">Ready to shop the latest drop?</p>
+        <Link to="/" hash="drops" className="mt-4 inline-block bg-primary px-5 py-2.5 text-sm font-semibold uppercase text-primary-foreground">Shop now</Link>
+      </section>
+      {!p.phone && (
+        <p className="border border-primary/50 bg-primary/10 p-4 text-sm">📱 Add your phone number for 1-tap checkout &amp; delivery updates — it also links any orders you placed as a guest.</p>
+      )}
       <section className="flex items-center gap-5 border border-border p-5">
         <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-2xl font-bold">
           {p.avatar_url ? <img src={p.avatar_url} alt="Profile photo" className="h-full w-full object-cover" /> : initials}
@@ -363,7 +361,7 @@ function Profile({ session }: { session: Session }) {
       <section className="space-y-3 border border-border p-5">
         <h2 className="nav-link">My details</h2>
         <input className={input} placeholder="Full name" value={p.full_name} onChange={(e) => setP({ ...p, full_name: e.target.value })} />
-        <input className={input} type="tel" inputMode="tel" maxLength={10} placeholder="09XXXXXXXX" value={p.phone} onChange={(e) => setP({ ...p, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} />
+        <input className={input} type="tel" inputMode="tel" maxLength={16} placeholder="Phone (09… or +963 9…)" value={p.phone} onChange={(e) => setP({ ...p, phone: e.target.value.replace(/[^\d+ ]/g, "") })} />
         <select className={input} value={p.governorate} onChange={(e) => setP({ ...p, governorate: e.target.value })}>
           <option value="">Governorate</option>
           {GOVERNORATES.map((g) => <option key={g} value={g}>{g}</option>)}

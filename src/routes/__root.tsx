@@ -107,6 +107,8 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Admin and account pages use their own focused layouts without the store chrome.
+  const bare = pathname.startsWith("/admin") || pathname.startsWith("/account");
   useEffect(() => startCartSync(), []);
 
   return (
@@ -114,15 +116,15 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Background />
       <div className="relative z-10">
-        {!pathname.startsWith("/admin") && <AnnouncementBar />}
-        {!pathname.startsWith("/admin") && <PromoPopup />}
-        {!pathname.startsWith("/admin") && <Navbar />}
+        {!bare && <AnnouncementBar />}
+        {!bare && <PromoPopup />}
+        {!bare && <Navbar />}
         <main key={pathname} className="page-in">
           <Outlet />
         </main>
-        {!pathname.startsWith("/admin") && <Footer hideInfo={pathname.startsWith("/account")} />}
+        {!bare && <Footer />}
       </div>
-      {!pathname.startsWith("/admin") && <CartDrawer />}
+      {!bare && <CartDrawer />}
     </QueryClientProvider>
   );
 }
