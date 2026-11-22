@@ -64,7 +64,7 @@ function AccountPage() {
             <button onClick={() => supabase.auth.signOut()} className="border border-border px-3 py-1.5 text-xs font-semibold uppercase hover:bg-muted">Sign out</button>
           </div>
         ) : (
-          <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">← Back to shop</Link>
+          <Link to="/" className="group text-sm text-muted-foreground transition-colors hover:text-foreground"><span className="inline-block transition-transform group-hover:-translate-x-1">←</span> Back to shop</Link>
         )}
       </header>
       <main className={`mx-auto px-5 py-12 ${session ? "max-w-3xl" : "max-w-md"}`}>
@@ -185,7 +185,7 @@ function AuthForm() {
     if (!session) setSent(em);
   };
   const googleBtn = (
-    <button type="button" onClick={google} className="flex h-11 w-full items-center justify-center gap-2.5 rounded-sm border border-[#747775] bg-[#FFFFFF] px-3 text-sm font-medium text-[#1F1F1F]">
+    <button type="button" onClick={google} className="flex h-11 w-full items-center justify-center gap-2.5 rounded-sm border border-[#747775] transition hover:-translate-y-0.5 hover:shadow-md active:scale-[.98] bg-[#FFFFFF] px-3 text-sm font-medium text-[#1F1F1F]">
       <svg aria-hidden="true" width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
       Continue with Google
     </button>
@@ -203,18 +203,20 @@ function AuthForm() {
   );
   return (
     <div className="space-y-6">
-      <div className="text-center">
+      <div key={mode} className="auth-swap text-center">
         <h1 className="font-display text-4xl font-bold uppercase">{mode === "in" ? "Welcome back" : "Join the family"}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{mode === "in" ? "Sign in to track orders and favourites." : "Create your account in a few seconds."}</p>
       </div>
       <form onSubmit={submit} className="space-y-4 border border-border bg-background/60 p-6 backdrop-blur">
-        <div className="grid grid-cols-2 border border-border p-1 text-sm font-semibold uppercase">
+        <div className="relative grid grid-cols-2 border border-border p-1 text-sm font-semibold uppercase">
+          <span aria-hidden="true" className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] bg-foreground transition-transform duration-300 ease-out ${mode === "up" ? "translate-x-full" : "translate-x-0"}`} />
           {(["in", "up"] as const).map((m) => (
-            <button key={m} type="button" onClick={() => { setMode(m); setMsg(""); }} className={`py-2 transition ${mode === m ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}>{m === "in" ? "Sign in" : "Sign up"}</button>
+            <button key={m} type="button" onClick={() => { setMode(m); setMsg(""); }} className={`relative z-10 py-2 transition-colors duration-300 ${mode === m ? "text-background" : "text-muted-foreground hover:text-foreground"}`}>{m === "in" ? "Sign in" : "Sign up"}</button>
           ))}
         </div>
         {googleBtn}
         <div className="flex items-center gap-3 text-xs uppercase tracking-[.2em] text-muted-foreground"><span className="h-px flex-1 bg-border" />or continue with email<span className="h-px flex-1 bg-border" /></div>
+        <div key={mode} className="auth-swap space-y-4">
         {mode === "in" ? (
           <input className={input} required placeholder="Email or phone" autoComplete="username" value={login} onChange={(e) => setLogin(e.target.value)} />
         ) : (<>
@@ -224,11 +226,12 @@ function AuthForm() {
         </>)}
         <input className={input} type="password" required minLength={6} placeholder="Password" autoComplete={mode === "in" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} />
         {mode === "up" && <input className={input} type="password" required minLength={6} placeholder="Confirm password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />}
-        {mode === "in" && <div className="text-right"><button type="button" onClick={forgot} className="text-xs text-muted-foreground underline">Forgot password?</button></div>}
+        {mode === "in" && <div className="text-right"><button type="button" onClick={forgot} className="text-xs text-muted-foreground underline-offset-4 transition-all hover:font-bold hover:text-primary hover:underline">Forgot password?</button></div>}
+        </div>
         {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
-        <button disabled={busy} className="w-full bg-primary py-3 font-semibold uppercase text-primary-foreground disabled:opacity-60">{busy ? "…" : mode === "in" ? "Sign in" : "Create account"}</button>
+        <button disabled={busy} className="w-full transition hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[.98] bg-primary py-3 font-semibold uppercase text-primary-foreground disabled:opacity-60">{busy ? "…" : mode === "in" ? "Sign in" : "Create account"}</button>
       </form>
-      <p className="text-center text-sm text-muted-foreground">Just browsing? <Link to="/" hash="drops" className="underline hover:text-foreground">Continue as guest</Link></p>
+      <p className="text-center text-sm text-muted-foreground">Just browsing? <Link to="/" hash="drops" className="group font-medium underline-offset-4 transition-colors hover:text-primary hover:underline">Continue as guest <span className="inline-block transition-transform group-hover:translate-x-1">→</span></Link></p>
     </div>
   );
 }
