@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase, storeClient } from "@/lib/store-client";
+import { storeClient } from "@/lib/store-client";
 import { PAYMENT_ADDRESS, PAYMENT_NAME } from "@/config";
 import qrAsset from "@/assets/payment-qr-live.asset.json";
 import { PAYMENT_QR_DATA_URL } from "@/lib/payment-qr-data";
@@ -25,10 +25,6 @@ export async function loadPaymentSettings(): Promise<PaymentSettings> {
   } catch { /* fall through */ }
   // Older single-method settings
   const legacy = { ...builtIn, name: m["payment_name"] || builtIn.name, address: m["payment_address"] || builtIn.address };
-  if (m["payment_qr_path"]) {
-    const { data: signed } = await supabase.storage.from("product-images").createSignedUrl(m["payment_qr_path"], 60 * 60 * 24);
-    if (signed?.signedUrl && (await imageLoads(signed.signedUrl))) legacy.qr = signed.signedUrl;
-  }
   return { methods: [legacy], header };
 }
 
@@ -39,15 +35,6 @@ export async function savePaymentSettings(s: PaymentSettings) {
     { key: PAYMENT_HEADER_KEY, value: JSON.stringify(s.header), updated_at: now },
   ]);
   return error?.message ?? null;
-}
-
-function imageLoads(url: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img.naturalWidth > 0);
-    img.onerror = () => resolve(false);
-    img.src = url;
-  });
 }
 
 /** Payment methods for checkout, with the built-in QR as the fallback. */

@@ -13,6 +13,3 @@ export const SLOGAN = "Street calls, we answer";
 export const PAYMENT_NAME = "souha ghandour";
 export const PAYMENT_ADDRESS = "0fb817f99955a1fb3b671ccbce1d6434";
 export const ADMIN_EMAIL = "vicemanger26@gmail.com";
-// Temporary extra admin login: type the code as email. Delete this line (and the user) to revoke.
-export const GUEST_ADMIN_CODE = "12345";
-export const GUEST_ADMIN_EMAIL = "12345@vice.store";
