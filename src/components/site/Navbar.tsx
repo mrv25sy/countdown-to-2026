@@ -6,19 +6,25 @@ import { ThemeToggle } from "./ThemeToggle";
 import { InboxButton } from "./InboxButton";
 import { ORDERING_ENABLED } from "@/config";
 import { cart, cartCount, useCart } from "@/lib/cart";
-import { customSections, sectionAnchor, useCatalogVersion } from "@/data/products";
+import { customSections, navLinks, sectionAnchor, useCatalogVersion } from "@/data/products";
 import { supabase } from "@/lib/store-client";
 
-type NavItem = { label: string; to: "/shop" | "/"; search?: { filter: string }; hash?: string };
+type NavItem = { label: string; href: string };
 export const NAV_LINKS: NavItem[] = [
-  { label: "Drops", to: "/shop", search: { filter: "drops" } },
-  { label: "Singles", to: "/shop", search: { filter: "singles" } },
-  { label: "Bundles", to: "/", hash: "fit" },
+  { label: "Drops", href: "#drops" },
+  { label: "Singles", href: "#singles" },
+  { label: "Bundles", href: "#fit" },
 ];
 const useNavLinks = (): NavItem[] => {
   useCatalogVersion();
-  return [...NAV_LINKS, ...customSections.filter((s) => s.showInNav).map((s) => ({ label: s.name, to: "/" as const, hash: sectionAnchor(s.name) }))];
+  if (navLinks.length) return navLinks.filter((l) => !l.hidden && l.label && l.href);
+  return [...NAV_LINKS, ...customSections.filter((s) => s.showInNav).map((s) => ({ label: s.name, href: `#${sectionAnchor(s.name)}` }))];
 };
+function NavA({ l, className, onClick }: { l: NavItem; className: string; onClick?: () => void }) {
+  if (l.href.startsWith("#")) return <Link to="/" hash={l.href.slice(1)} className={className} onClick={onClick}>{l.label}</Link>;
+  const ext = /^https?:/.test(l.href);
+  return <a href={l.href} className={className} onClick={onClick} {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{l.label}</a>;
+}
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
@@ -38,7 +44,7 @@ export function Navbar() {
         <Link to="/" hash="" aria-label="Vice home" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><Logo className="h-9 w-5 shrink-0" /></Link>
         <ul className="absolute left-1/2 hidden -translate-x-1/2 gap-10 md:flex">
           {links.map((l) => (
-             <li key={l.label}><Link to={l.to} search={l.search ?? {}} hash={l.hash ?? ""} className="nav-link">{l.label}</Link></li>
+             <li key={l.label + l.href}><NavA l={l} className="nav-link" /></li>
           ))}
         </ul>
         <div className="flex items-center gap-2">
@@ -62,8 +68,8 @@ export function Navbar() {
       {open && (
         <ul className="flex flex-col gap-1 border-t border-border px-5 py-6 md:hidden">
           {links.map((l) => (
-            <li key={l.label}>
-               <Link to={l.to} search={l.search ?? {}} hash={l.hash ?? ""} onClick={() => setOpen(false)} className="block py-3 font-display text-lg font-semibold uppercase tracking-wider">{l.label}</Link>
+            <li key={l.label + l.href}>
+               <NavA l={l} onClick={() => setOpen(false)} className="block py-3 font-display text-lg font-semibold uppercase tracking-wider" />
             </li>
           ))}
           <li className="mt-3 border-t border-border pt-3" />

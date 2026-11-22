@@ -1,20 +1,19 @@
 import { Link } from "@tanstack/react-router";
 import { INSTAGRAM_URL, PHONE_NUMBER, WHATSAPP_CHANNEL_URL } from "@/config";
 import { Logo } from "./Logo";
+import { useStoreInfo } from "@/lib/store-info";
 
 const WHATSAPP_CHAT = `https://wa.me/${PHONE_NUMBER.replace(/\D/g, "")}?text=${encodeURIComponent("Hi Vice!")}`;
 
 export function Footer({ hideInfo = false }: { hideInfo?: boolean }) {
+  const info = useStoreInfo();
+  const items = info.items.filter((x) => x.title || x.text);
   return (
     <>
-    {!hideInfo && <section aria-label="Store info" className="border-t border-border">
-      <div className="mx-auto grid max-w-7xl gap-8 px-5 py-10 text-center sm:grid-cols-3 md:px-8">
-        {[
-          ["Ships within 10–12 days", "To all Syrian governorates"],
-          ["Quality checked", "Every piece inspected before shipping"],
-          ["Direct Support", "Instant WhatsApp assistance anytime"],
-        ].map(([t, s]) => (
-          <div key={t}>
+    {!hideInfo && !info.hidden && items.length > 0 && <section aria-label="Store info" className="border-t border-border">
+      <div className={`mx-auto grid max-w-7xl gap-8 px-5 py-10 text-center md:px-8 ${["", "", "sm:grid-cols-2", "sm:grid-cols-3", "sm:grid-cols-2 lg:grid-cols-4"][Math.min(items.length, 4)]}`}>
+        {items.map(({ title: t, text: s }, i) => (
+          <div key={i}>
             <h3 className="text-sm font-semibold uppercase tracking-[0.12em]">{t}</h3>
             <p className="mt-2 text-[11px] uppercase tracking-[0.2em] text-muted-foreground">{s}</p>
           </div>

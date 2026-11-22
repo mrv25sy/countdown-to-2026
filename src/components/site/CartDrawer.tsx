@@ -1,3 +1,4 @@
+import { loadSuggestions, pickSuggestion, useSuggestionsVersion } from "@/data/suggestions";
 import { useCallback, useEffect, useState } from "react";
 import { CURRENCY, ORDERING_ENABLED, PHONE_NUMBER } from "@/config";
 import { usePaymentSettings } from "@/lib/store-settings";
@@ -8,14 +9,14 @@ type PastOrder = { id: string; date: string; total: number; items: string[]; sta
 const HISTORY_KEY = "vice-order-history";
 const loadHistory = (): PastOrder[] => { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; } };
 const saveHistory = (h: PastOrder[]) => localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(0, 50)));
-import { bundles, getProduct, loadCatalog } from "@/data/products";
+import { bundles, getProduct, loadCatalog, finalPrice, stockFor } from "@/data/products";
 import { supabase } from "@/lib/store-client";
 import { storeClient } from "@/lib/store-client";
 import { normStatus } from "@/lib/order-status";
 import { applyCoupon, customerNumber, type Coupon } from "@/lib/coupons";
-import { OTHER_BRANCH, SHIPPING_COMPANIES, areasFor, branchesFor, companyName } from "@/data/shipping";
+import { OTHER_BRANCH, activeCompanies, areasFor, openAreasFor, branchesFor, companyName, placeState, useShipping } from "@/data/shipping";
 /** The chosen area, or the only area when a governorate has just one. */
-const areaOf = (f: Customer) => { const a = areasFor(f.company, f.governorate); return a.length === 1 ? a[0] ?? "" : a.includes(f.area) ? f.area : ""; };
+const areaOf = (f: Customer) => { if (placeState(f.company, f.governorate) !== "on") return ""; const all = areasFor(f.company, f.governorate); const a = openAreasFor(f.company, f.governorate); return all.length === 1 ? a[0] ?? "" : a.includes(f.area) ? f.area : ""; };
 import {
   cart, GOVERNORATES, initCart, lineTotal, loadCustomer, saveCustomer, useCart,
   emptyCustomer, type CartLine, type Customer, stockProblems } from "@/lib/cart";
@@ -38,6 +39,7 @@ const CARD: Record<string, { tone: string; icon: LucideIcon; text: string }> = {
 
 export function CartDrawer() {
   const s = useCart();
+  useShipping();
   const paySet = usePaymentSettings();
   const [payIdx, setPayIdx] = useState(0);
   const m0 = paySet.methods[Math.min(payIdx, paySet.methods.length - 1)] ?? paySet.methods[0]!;
@@ -202,7 +204,9 @@ export function CartDrawer() {
     const e: typeof errors = {};
     if (!form.first.trim() || !form.father.trim() || !form.family.trim()) e.name = "Please fill in your first, father's and family name";
     if (!PHONE_RE.test(form.phone.replace(/\D/g, ""))) e.phone = "Phone must be 10 digits starting with 09";
-    if (!form.governorate) e.governorate = "Choose your governorate";
+    if (!activeCompanies().some((c) => c.id === form.company)) e.governorate = "Choose a shipping company";
+    else if (!form.governorate) e.governorate = "Choose your governorate";
+    else if (placeState(form.company, form.governorate) !== "on") e.governorate = "We don't ship to this governorate right now";
     else if (areasFor(form.company, form.governorate).length > 1 && !form.area) e.area = "Choose your city / area";
     else if (!form.branch) e.branch = "Choose a branch";
     else if (form.branch === OTHER_BRANCH && !form.shipDetails.trim()) e.shipDetails = "Write the branch or shipping details";
@@ -250,7 +254,7 @@ export function CartDrawer() {
       order_code: id, status: "Pending", name: form.name.trim(), phone: form.phone.replace(/\D/g, ""), governorate: form.governorate,
       address: `${companyName(form.company)} — ${branchText}`, notes: [form.notes.trim(), applied && discount ? `Coupon ${applied.code} (−${discount})` : ""].filter(Boolean).join(" · ") || null, total,
       items: [
-        ...s.lines.map((l) => ({ kind: l.kind, bundleId: l.bundleId ?? null, qty: l.qty, unitPrice: l.unitPrice, pieces: l.pieces.map((pc) => ({ ...pc, name: getProduct(pc.productId)?.name ?? pc.productId })) })),
+        ...s.lines.map((l) => ({ kind: l.kind, bundleId: l.bundleId ?? null, ...(l.suggestionId ? { suggestionId: l.suggestionId } : {}), qty: l.qty, unitPrice: l.unitPrice, pieces: l.pieces.map((pc) => ({ ...pc, name: getProduct(pc.productId)?.name ?? pc.productId })) })),
         ...(applied && discount ? [{ kind: "coupon", code: applied.code, discount, subtotal }] : []),
         { kind: "shipping", company: companyName(form.company), branch: branchText },
         { kind: "receipt", image: receipt },
@@ -298,9 +302,9 @@ export function CartDrawer() {
       <div onClick={cart.close} className={`fixed inset-0 z-50 bg-background/70 backdrop-blur-sm transition-opacity ${s.open ? "opacity-100" : "pointer-events-none opacity-0"}`} />
       <aside
         role="dialog" aria-label="Cart" aria-hidden={!s.open}
-        className={`fixed right-0 top-0 z-50 flex h-[100dvh] w-full max-w-md flex-col border-l border-border bg-background transition-transform duration-300 ${s.open ? "translate-x-0" : "translate-x-full"}`}
+        className={`fixed right-0 top-0 z-50 flex h-[100dvh] w-[86vw] max-w-md flex-col border-l border-border bg-background shadow-2xl transition-transform duration-300 ${s.open ? "translate-x-0" : "translate-x-full"}`}
       >
-        <header className="flex h-16 shrink-0 items-center justify-between border-b border-border px-5">
+        <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border px-4 sm:px-5">
           {step === "checkout" || step === "history" ? (
             <button onClick={() => setStep("cart")} className="nav-link hover:text-foreground">← Cart</button>
           ) : step === "pay" ? (
@@ -309,13 +313,12 @@ export function CartDrawer() {
             <div className="flex items-center gap-4">
               <h2 className="font-display text-sm font-semibold uppercase tracking-[.2em]">Your cart</h2>
               <button onClick={() => { setSentNote(""); setShowHidden(false); setStep("history"); }} className="nav-link hover:text-foreground">My orders</button>
-              <button onClick={() => { setSentNote(""); setShowHidden(true); setStep("history"); }} className="nav-link hover:text-foreground">Archived</button>
             </div>
           )}
           <button onClick={cart.close} aria-label="Close cart" className="icon-btn"><X size={18} strokeWidth={1.75} /></button>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5">
+        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {s.notices.length > 0 && (
             <div className="mb-4 border border-primary/40 bg-primary/10 p-3 text-xs">
               {s.notices.map((n) => <p key={n}>{n}</p>)}
@@ -336,6 +339,7 @@ export function CartDrawer() {
               {s.lines.map((l) => <Line key={l.key} l={l} />)}
             </ul>
           ))}
+          {step === "cart" && s.lines.length > 0 && <SuggestionTile lines={s.lines} />}
 
           {step === "history" && (
             <div className="space-y-4">
@@ -510,20 +514,26 @@ export function CartDrawer() {
                 <p className="nav-link">Delivery</p>
                 <Field label="Shipping company">
                   <select className="field" value={form.company} onChange={(e) => { const n = { ...form, company: e.target.value, area: "", branch: "" }; setForm(n); saveCustomer(n); }}>
-                    {SHIPPING_COMPANIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    {activeCompanies().map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </Field>
                 <Field label="Governorate" error={errors.governorate}>
                   <select className="field" value={form.governorate} onChange={(e) => { const n = { ...form, governorate: e.target.value, area: "", branch: "" }; setForm(n); saveCustomer(n); }}>
                     <option value="">Select…</option>
-                    {GOVERNORATES.map((g) => <option key={g}>{g}</option>)}
+                    {GOVERNORATES.filter((g) => placeState(form.company, g) !== "hidden").map((g) => {
+                      const off = placeState(form.company, g) === "off";
+                      return <option key={g} value={g} disabled={off} className={off ? "opacity-40" : ""}>{off ? `${g} — not available now` : g}</option>;
+                    })}
                   </select>
                 </Field>
-                {form.governorate && areasFor(form.company, form.governorate).length > 1 && (
+                {form.governorate && placeState(form.company, form.governorate) === "on" && areasFor(form.company, form.governorate).length > 1 && (
                   <Field label="City / area" error={errors.area}>
                     <select className="field" dir="auto" value={form.area} onChange={(e) => { const n = { ...form, area: e.target.value, branch: "" }; setForm(n); saveCustomer(n); }}>
                       <option value="">Select…</option>
-                      {areasFor(form.company, form.governorate).map((a) => <option key={a}>{a}</option>)}
+                      {areasFor(form.company, form.governorate).map((a) => {
+                        const off = placeState(form.company, form.governorate, a) === "off";
+                        return <option key={a} value={a} disabled={off} className={off ? "opacity-40" : ""}>{off ? `${a} — غير متوفر حالياً` : a}</option>;
+                      })}
                     </select>
                   </Field>
                 )}
@@ -547,7 +557,7 @@ export function CartDrawer() {
         </div>
 
         {s.lines.length > 0 && step !== "history" && (
-          <footer className="shrink-0 border-t border-border px-5 py-5">
+          <footer className="shrink-0 border-t border-border bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-5">
             {step !== "cart" && (
               <div className="mb-3">
                 {applied ? (
@@ -574,7 +584,10 @@ export function CartDrawer() {
             )}
             <div className="flex items-baseline justify-between">
               <span className="nav-link">{discount ? "Total" : "Subtotal"}</span>
-              <span className="text-lg font-semibold">{discount > 0 && <s className="mr-2 text-sm opacity-60">{money(subtotal)}</s>}{money(total)}</span>
+              <span className="text-right">
+                {discount > 0 && <s className="mr-2 text-sm text-muted-foreground">{money(subtotal)}</s>}
+                <span className="font-display text-3xl font-bold leading-none tracking-tight tabular-nums">{money(total)}</span>
+              </span>
             </div>
             <p className="mt-2 text-xs text-foreground">Pay online and upload your receipt to place the order.</p>
             {errors.sizes && <p className="mt-2 text-xs text-primary">{errors.sizes}</p>}
@@ -635,19 +648,70 @@ function Field({ label, error, children }: { label: string; error?: string | und
   );
 }
 
+function SuggestionTile({ lines }: { lines: CartLine[] }) {
+  useSuggestionsVersion();
+  useEffect(() => { void loadSuggestions(); }, []);
+  const ids = lines.flatMap((l) => l.pieces.map((pc) => pc.productId));
+  const sg = pickSuggestion(ids);
+  const p = sg ? getProduct(sg.productId) : undefined;
+  const [size, setSize] = useState("");
+  if (!sg || !p || !p.inStock || p.comingSoon) return null;
+  const normal = finalPrice(p);
+  const special = sg.price != null && sg.price < normal ? sg.price : null;
+  const needSize = p.sizes.length > 1;
+  const off = special != null ? Math.round((1 - special / normal) * 100) : 0;
+  const add = () => { cart.addSuggestion(sg.id, p, { size: needSize ? size : p.sizes[0] }); setSize(""); };
+  return (
+    <section className="mt-10 overflow-hidden rounded-xl border border-border bg-foreground/[0.03]">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+        <p className="text-[11px] font-semibold uppercase tracking-[.22em]">{sg.title || "Complete the fit"}</p>
+        {off > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">−{off}%</span>}
+      </div>
+      <div className="flex gap-4 p-4">
+        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
+          <img src={p.images[0]} alt={p.name} className="h-full w-full object-cover" />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="truncate text-sm font-semibold uppercase tracking-wide">{p.name}</p>
+          {sg.text && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{sg.text}</p>}
+          <p className="mt-1.5 flex items-baseline gap-2 text-sm">
+            <span className="font-semibold">{money(special ?? normal)}</span>
+            {special != null && <s className="text-xs text-muted-foreground">{money(normal)}</s>}
+          </p>
+        </div>
+      </div>
+      <div className="px-4 pb-4">
+        {needSize && (
+          <select value={size} onChange={(e) => setSize(e.target.value)} aria-label="Size" className="mb-3 h-10 w-full rounded-md border border-border bg-background px-3 text-sm font-semibold">
+            <option value="">Select size</option>
+            {p.sizes.map((sz) => {
+              const out = stockFor(p, sz) === 0;
+              return <option key={sz} value={sz} disabled={out}>{sz}{out ? " — sold out" : ""}</option>;
+            })}
+          </select>
+        )}
+        <button type="button" disabled={needSize && !size} onClick={add} className="btn btn-primary h-10 w-full text-[11px] disabled:opacity-40">
+          {needSize && !size ? "Pick a size" : `Add to order · ${money(special ?? normal)}`}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function Line({ l }: { l: CartLine }) {
   const bundle = l.kind === "bundle" ? bundles.find((b) => b.id === l.bundleId) : undefined;
   const first = getProduct(l.pieces[0]?.productId ?? "");
   return (
     <li className="py-4 first:pt-0">
       <div className="flex gap-3">
-        <img src={first?.images[0]} alt={first?.name} className="h-24 w-20 shrink-0 object-cover" />
+        <img key={l.pieces[0]?.color} src={(first?.colors.find((c) => c.name === l.pieces[0]?.color)?.images?.[0]) ?? first?.images[0]} alt={`${first?.name ?? ""} ${l.pieces[0]?.color ?? ""}`} className="h-24 w-20 shrink-0 rounded-lg bg-muted object-cover animate-in fade-in" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-sm font-medium uppercase tracking-wide">{bundle ? bundle.name : first?.name}</p>
-            <span className="text-sm">{money(lineTotal(l))}</span>
+            <p className="min-w-0 text-[13px] font-semibold uppercase leading-snug tracking-wide">{bundle ? bundle.name : first?.name}</p>
+            <span className="shrink-0 text-sm font-semibold tabular-nums">{money(lineTotal(l))}</span>
           </div>
           {bundle && <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-widest text-primary">Bundle price {money(l.unitPrice)}</p>}
+          {l.suggestionId && <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-widest text-primary">Special fit price</p>}
           <div className="mt-2 space-y-2">
             {l.pieces.map((pc, i) => {
               const p = getProduct(pc.productId);
@@ -656,10 +720,10 @@ function Line({ l }: { l: CartLine }) {
                 <div key={i}>
                   {bundle && <p className="mb-1 truncate text-xs text-muted-foreground">{p.name}</p>}
                   <div className="flex gap-2">
-                    <select aria-label="Color" className="field h-8 flex-1 px-2 text-xs" value={pc.color} onChange={(e) => cart.setPiece(l.key, i, { color: e.target.value })}>
+                    {p.colors.length > 0 && <select aria-label="Color" className="field h-9 min-w-0 flex-1 rounded-md px-2 text-xs" value={pc.color} onChange={(e) => cart.setPiece(l.key, i, { color: e.target.value })}>
                       {p.colors.map((c) => <option key={c.name}>{c.name}</option>)}
-                    </select>
-                    <select aria-label="Size" className={`field h-8 flex-1 px-2 text-xs ${!pc.size ? "border-primary" : ""}`} value={pc.size} onChange={(e) => cart.setPiece(l.key, i, { size: e.target.value })}>
+                    </select>}
+                    <select aria-label="Size" className={`field h-9 min-w-0 flex-1 rounded-md px-2 text-xs ${!pc.size ? "border-primary" : ""}`} value={pc.size} onChange={(e) => cart.setPiece(l.key, i, { size: e.target.value })}>
                       {!pc.size && <option value="">Size</option>}
                       {p.sizes.map((sz) => <option key={sz}>{sz}</option>)}
                     </select>

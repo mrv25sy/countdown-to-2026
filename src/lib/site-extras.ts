@@ -4,13 +4,15 @@ import { storeClient } from "@/lib/store-client";
 /** Moving top bar: texts + seconds for one full loop. Stored as JSON in store_settings. */
 export type Ticker = { items: string[]; speed: number; hidden: boolean };
 /** Promo popup managed from the dashboard. */
-export type Popup = { enabled: boolean; eyebrow: string; headline: string; text: string; coupon: string; button: string; image: string; delay: number };
+export type Popup = { enabled: boolean; eyebrow: string; headline: string; text: string; coupon: string; button: string; image: string; delay: number; position: PopupPos; autoOpen: boolean; side: "left" | "right"; size: PopupSize };
+export type PopupSize = "sm" | "md" | "lg";
+export type PopupPos = "center" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 export const TICKER_KEY = "ticker_json";
 export const POPUP_KEY = "popup_json";
 
 export const defaultTicker: Ticker = { items: ["Street calls, we answer", "Shipping to all Syrian governorates", "New drop is live"], speed: 28, hidden: false };
-export const defaultPopup: Popup = { enabled: false, eyebrow: "You've got", headline: "10% OFF", text: "Use this code at checkout", coupon: "", button: "Shop now", image: "", delay: 3 };
+export const defaultPopup: Popup = { enabled: false, eyebrow: "You've got", headline: "10% OFF", text: "Use this code at checkout", coupon: "", button: "Shop now", image: "", delay: 3, position: "center", autoOpen: true, side: "left", size: "md" };
 
 export async function loadExtras(): Promise<{ ticker: Ticker; popup: Popup }> {
   const { data } = await storeClient.from("store_settings").select("key,value").in("key", [TICKER_KEY, POPUP_KEY]);

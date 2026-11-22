@@ -1,8 +1,11 @@
+import { HeroTab } from "@/components/admin/HeroTab";
 import { PromoTab } from "@/components/admin/PromoTab";
 import { ColorsEditor } from "@/components/admin/ColorsEditor";
 import { PaymentTab } from "@/components/admin/PaymentTab";
 import type { Color } from "@/data/products";
-import { ADMIN_EMAIL } from "@/config";
+import { ADMIN_EMAIL, GUEST_ADMIN_CODE, GUEST_ADMIN_EMAIL } from "@/config";
+const ADMIN_EMAILS = [ADMIN_EMAIL, GUEST_ADMIN_EMAIL];
+const toLoginEmail = (v: string) => { const t = v.trim().toLowerCase(); return t === GUEST_ADMIN_CODE ? GUEST_ADMIN_EMAIL : t; };
 import { ORDER_STATUSES, StatusBadge } from "@/lib/order-status";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
@@ -10,9 +13,12 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/store-client";
 import { imageName, loadCatalog, resolveImage, withImageName } from "@/data/products";
 import { DropsTab, SectionsTab, BannersTab, InstagramTab, CategoryOrderEditor } from "@/components/admin/ContentTabs";
+import { NavigationTab } from "@/components/admin/NavigationTab";
+import { ShippingTab } from "@/components/admin/ShippingTab";
 import { BroadcastTab } from "@/components/admin/BroadcastTab";
 import { CustomersTab } from "@/components/admin/CustomersTab";
 import { CouponsTab } from "@/components/admin/CouponsTab";
+import { SuggestionsTab } from "@/components/admin/SuggestionsTab";
 import { AnalyticsTab } from "@/components/admin/AnalyticsTab";
 import { SizeGuidesTab } from "@/components/admin/SizeGuidesTab";
 import { ThemeToggle } from "@/components/site/ThemeToggle";
@@ -49,7 +55,7 @@ function AdminPage() {
 
   useEffect(() => {
     if (!session) { setIsAdmin(null); return; }
-    if ((session.user.email ?? "").toLowerCase() !== ADMIN_EMAIL) { setIsAdmin(false); return; }
+    if (!ADMIN_EMAILS.includes((session.user.email ?? "").toLowerCase())) { setIsAdmin(false); return; }
     supabase.rpc("has_role", { _user_id: session.user.id, _role: "admin" }).then(({ data }) => setIsAdmin(!!data));
   }, [session]);
 
@@ -82,14 +88,15 @@ function Login() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setMsg("");
-    if (email.trim().toLowerCase() !== ADMIN_EMAIL) { setMsg("Access denied: this portal is only for the store owner."); setBusy(false); return; }
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const loginEmail = toLoginEmail(email);
+    if (!ADMIN_EMAILS.includes(loginEmail)) { setMsg("Access denied: this portal is only for the store owner."); setBusy(false); return; }
+    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
     if (error) setMsg("Wrong email or password.");
     setBusy(false);
   };
   return (
     <form onSubmit={submit} className="glass space-y-4 border border-border p-6">
-      <div><label className={label}>Email</label><input className={input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+      <div><label className={label}>Email or code</label><input className={input} type="text" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
       <div><label className={label}>Password</label><input className={input} type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
       {msg && <p className="text-sm text-primary">{msg}</p>}
       <button disabled={busy} className="btn btn-primary w-full">Sign in</button>
@@ -108,7 +115,7 @@ type BundleRow = { id: string; name: string; product_ids: string[]; price: numbe
 type OrderRow = { id: string; order_code: string; name: string; phone: string; governorate: string; address: string; notes: string | null; items: unknown; total: number; status: string; created_at: string };
 
 function Dashboard({ email }: { email: string }) {
-  const [tab, setTab] = useState<"analytics" | "products" | "bundles" | "orders" | "drops" | "sections" | "banners" | "instagram" | "inbox" | "customers" | "coupons" | "sizes" | "payment" | "promo">("orders");
+  const [tab, setTab] = useState<"analytics" | "products" | "bundles" | "orders" | "drops" | "sections" | "navigation" | "shipping" | "banners" | "instagram" | "inbox" | "customers" | "coupons" | "suggestions" | "hero" | "sizes" | "payment" | "promo">("orders");
   const [rk, setRk] = useState(0);
   return (
     <div className="mx-auto w-full max-w-6xl overflow-x-hidden px-4 py-8 sm:px-5 sm:py-12">
@@ -124,14 +131,14 @@ function Dashboard({ email }: { email: string }) {
       <div className="mb-6 sm:hidden">
         <label className={label}>Section</label>
         <select value={tab} onChange={(e) => setTab(e.target.value as typeof tab)} className="h-12 w-full border border-border bg-background px-3 text-sm font-semibold uppercase outline-none focus:border-primary">
-          {(["analytics", "orders", "customers", "coupons", "products", "drops", "bundles", "sections", "banners", "sizes", "payment", "promo", "instagram", "inbox"] as const).map((t) => (
-            <option key={t} value={t}>{t === "products" ? "Designs" : t === "inbox" ? "Messages" : t === "sizes" ? "Size guides" : t === "promo" ? "Top bar & popup" : t.charAt(0).toUpperCase() + t.slice(1)}</option>
+          {(["analytics", "orders", "customers", "coupons", "suggestions", "hero", "products", "drops", "bundles", "sections", "navigation", "shipping", "banners", "sizes", "payment", "promo", "instagram", "inbox"] as const).map((t) => (
+            <option key={t} value={t}>{t === "products" ? "Designs" : t === "inbox" ? "Messages" : t === "sizes" ? "Size guides" : t === "promo" ? "Top bar & popup" : t === "hero" ? "Top of homepage" : t.charAt(0).toUpperCase() + t.slice(1)}</option>
           ))}
         </select>
       </div>
       <div className="mb-8 hidden gap-2 overflow-x-auto border-b border-border sm:flex">
-        {(["analytics", "orders", "customers", "coupons", "products", "drops", "bundles", "sections", "banners", "sizes", "payment", "promo", "instagram", "inbox"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`nav-link -mb-px whitespace-nowrap border-b-2 px-4 py-3 ${tab === t ? "border-primary text-foreground" : "border-transparent"}`}>{t === "products" ? "Designs" : t === "inbox" ? "Messages" : t === "sizes" ? "Size guides" : t === "promo" ? "Top bar & popup" : t}</button>
+        {(["analytics", "orders", "customers", "coupons", "suggestions", "hero", "products", "drops", "bundles", "sections", "navigation", "shipping", "banners", "sizes", "payment", "promo", "instagram", "inbox"] as const).map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={`nav-link -mb-px whitespace-nowrap border-b-2 px-4 py-3 ${tab === t ? "border-primary text-foreground" : "border-transparent"}`}>{t === "products" ? "Designs" : t === "inbox" ? "Messages" : t === "sizes" ? "Size guides" : t === "promo" ? "Top bar & popup" : t === "hero" ? "Top of homepage" : t}</button>
         ))}
       </div>
       {tab === "products" && <ProductsTab key={rk} />}
@@ -141,9 +148,13 @@ function Dashboard({ email }: { email: string }) {
       {tab === "drops" && <DropsTab key={rk} />}
       {tab === "sections" && <SectionsTab key={rk} />}
       {tab === "banners" && <BannersTab key={rk} />}
+      {tab === "navigation" && <NavigationTab key={rk} />}
+      {tab === "shipping" && <ShippingTab key={rk} />}
       {tab === "instagram" && <InstagramTab key={rk} />}
       {tab === "inbox" && <BroadcastTab key={rk} />}
       {tab === "coupons" && <CouponsTab key={rk} />}
+      {tab === "suggestions" && <SuggestionsTab key={rk} />}
+      {tab === "hero" && <HeroTab key={rk} />}
       {tab === "sizes" && <SizeGuidesTab key={rk} />}
       {tab === "payment" && <PaymentTab key={rk} />}
       {tab === "promo" && <PromoTab key={rk} />}
@@ -172,25 +183,77 @@ function ProductsTab() {
   const setStatus = async (p: ProductRow, st: string) => { await supabase.from("products").update(statusFields(st)).eq("id", p.id); after(); };
   const remove = async (p: ProductRow) => { if (!confirm(`Remove ${p.name}?`)) return; await supabase.from("products").delete().eq("id", p.id); after(); };
 
+  const [q, setQ] = useState("");
+  const [fStatus, setFStatus] = useState<"all" | "in" | "out" | "soon">("all");
+  const [fCat, setFCat] = useState("all");
+  const cats = [...new Set(rows.map((r) => r.category).filter(Boolean))];
+  const shown = rows.filter((p) => (fStatus === "all" || statusOf(p) === fStatus) && (fCat === "all" || p.category === fCat) && p.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const count = (st: string) => rows.filter((p) => statusOf(p) === st).length;
+  const blank: ProductRow = { id: "", name: "", price: 0, images: [], colors: [{ name: "Black", hex: "#0d0d0d" }], sizes: ["S", "M", "L", "XL", "XXL"], category: "tee", type: "single", drop_name: null, in_stock: true, coming_soon: false, badge: null, sort: rows.length + 1, description: "", details: [], sale_price: null } as ProductRow;
+  const tone: Record<string, string> = { in: "bg-primary text-primary-foreground", out: "bg-muted text-muted-foreground", soon: "bg-foreground text-background" };
+
   if (editing) return <ProductForm initial={editing} onDone={() => { setEditing(null); after(); }} />;
   return (
-    <div>
-      <CategoryOrderEditor />
-      <button className="btn btn-primary mb-6" onClick={() => setEditing({ id: "", name: "", price: 0, images: [], colors: [{ name: "Black", hex: "#0d0d0d" }], sizes: ["S", "M", "L", "XL", "XXL"], category: "tee", type: "single", drop_name: null, in_stock: true, coming_soon: false, badge: null, sort: rows.length + 1, description: "", details: [], sale_price: null })}>+ Add design</button>
-      <div className="grid gap-3">
-        {rows.map((p) => (
-          <div key={p.id} className="glass flex flex-wrap items-center gap-3 border border-border p-3 sm:flex-nowrap sm:gap-4">
-            <img src={resolveImage(p.images[0] ?? "")} alt="" className="h-16 w-14 shrink-0 object-cover" />
-            <div className="min-w-0 flex-1 basis-[calc(100%-4.5rem)] sm:basis-auto">
-              <p className="truncate text-sm font-medium uppercase">{p.name}</p>
-              <p className="text-xs text-muted-foreground">{p.sale_price != null && p.sale_price < p.price ? <><s>${p.price}</s> <b className="text-destructive">${p.sale_price} SALE</b></> : `$${p.price}`} · {p.category} · {p.type}{p.drop_name ? ` (${p.drop_name})` : ""}</p>
-            </div>
-            <select value={statusOf(p)} onChange={(e) => setStatus(p, e.target.value)} className="h-9 flex-1 border border-border bg-background px-2 text-xs sm:flex-none">{AVAIL.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}</select>
-            <button onClick={() => setEditing(p)} className="btn btn-ghost h-9 px-3 text-[10px]">Edit</button>
-            <button onClick={() => remove(p)} className="btn btn-ghost h-9 px-3 text-[10px]">Remove</button>
-          </div>
-        ))}
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="font-display text-3xl font-semibold uppercase">Designs</h2>
+          <p className="text-sm text-muted-foreground">{rows.length} designs · {count("in")} in stock · {count("out")} sold out · {count("soon")} soon</p>
+        </div>
+        <button className="btn btn-primary" onClick={() => setEditing(blank)}>+ Add design</button>
       </div>
+
+      <div className="glass flex flex-col gap-3 border border-border p-3 sm:flex-row sm:items-center">
+        <input className={`${input} sm:flex-1`} placeholder="Search designs…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className={`${input} sm:w-44`} value={fCat} onChange={(e) => setFCat(e.target.value)}>
+          <option value="all">All categories</option>
+          {cats.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <div className="flex gap-1 overflow-x-auto">
+          {(["all", "in", "out", "soon"] as const).map((st) => (
+            <button key={st} onClick={() => setFStatus(st)} className={`h-11 whitespace-nowrap border px-3 text-[11px] font-semibold uppercase ${fStatus === st ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>
+              {st === "all" ? "All" : AVAIL.find((a) => a.v === st)!.l}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {shown.length === 0 ? (
+        <div className="border border-dashed border-border p-10 text-center text-sm text-muted-foreground">No designs match. <button className="underline" onClick={() => { setQ(""); setFStatus("all"); setFCat("all"); }}>Clear filters</button></div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {shown.map((p) => {
+            const st = statusOf(p);
+            const onSale = p.sale_price != null && p.sale_price < p.price;
+            return (
+              <div key={p.id} className="glass group flex flex-col overflow-hidden border border-border transition hover:border-primary">
+                <button onClick={() => setEditing(p)} className="relative aspect-[4/5] overflow-hidden bg-muted text-left">
+                  {p.images[0] ? <img src={resolveImage(p.images[0])} alt={p.name} className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${st === "soon" ? "blur-[2px]" : ""}`} /> : <span className="flex h-full items-center justify-center text-xs uppercase text-muted-foreground">No photo</span>}
+                  <span className={`absolute left-2 top-2 px-2 py-0.5 text-[10px] font-semibold uppercase ${tone[st]}`}>{AVAIL.find((a) => a.v === st)!.l}</span>
+                  {onSale && <span className="absolute right-2 top-2 bg-destructive px-2 py-0.5 text-[10px] font-semibold uppercase text-destructive-foreground">Sale</span>}
+                  <span className="absolute inset-x-0 bottom-0 bg-background/85 py-2 text-center text-[11px] font-semibold uppercase opacity-0 transition group-hover:opacity-100">Edit design</span>
+                </button>
+                <div className="flex flex-1 flex-col gap-2 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold uppercase">{p.name}</p>
+                    <p className="text-xs text-muted-foreground">{onSale ? <><s>${p.price}</s> <b className="text-destructive">${p.sale_price}</b></> : `$${p.price}`} · {p.category}</p>
+                    <p className="truncate text-[10px] uppercase text-muted-foreground">{p.type.startsWith("section:") ? p.type.slice(8) : p.type}{p.drop_name ? ` · ${p.drop_name}` : ""}</p>
+                  </div>
+                  <div className="mt-auto flex gap-1">
+                    <select value={st} onChange={(e) => setStatus(p, e.target.value)} className="h-8 min-w-0 flex-1 border border-border bg-background px-1 text-[11px]">{AVAIL.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}</select>
+                    <button onClick={() => remove(p)} aria-label={`Remove ${p.name}`} className="btn btn-ghost h-8 px-2 text-[10px]">✕</button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <details className="glass border border-border p-4">
+        <summary className="cursor-pointer text-sm font-semibold uppercase">Category order on the shop</summary>
+        <div className="mt-4"><CategoryOrderEditor /></div>
+      </details>
     </div>
   );
 }
@@ -242,7 +305,8 @@ function CategoryPicker({ value, onChange }: { value: string; onChange: (v: stri
 
 function ProductForm({ initial, onDone }: { initial: ProductRow; onDone: () => void }) {
   const isNew = !initial.id;
-  const [p, setP] = useState(initial);
+  // Each color owns its photos. Older designs kept them in a separate main gallery: move those into colors that have none.
+  const [p, setP] = useState<ProductRow>(() => ({ ...initial, colors: initial.colors.map((c) => (c.images?.length ? c : { ...c, images: [...initial.images] })) }));
   const [customSize, setCustomSize] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -285,8 +349,14 @@ function ProductForm({ initial, onDone }: { initial: ProductRow; onDone: () => v
   };
 
   return (
-    <div className="glass w-full max-w-2xl space-y-4 border border-border p-4 sm:p-6">
-      <h2 className="font-display text-2xl font-semibold uppercase">{isNew ? "New design" : "Edit design"}</h2>
+    <div className="glass w-full max-w-3xl space-y-6 border border-border p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+        <div>
+          <button onClick={onDone} className="mb-1 text-xs uppercase text-muted-foreground hover:text-foreground">← All designs</button>
+          <h2 className="font-display text-2xl font-semibold uppercase">{isNew ? "New design" : p.name || "Edit design"}</h2>
+        </div>
+        {p.images[0] && <img src={resolveImage(p.images[0])} alt="" className="h-16 w-14 object-cover" />}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div><label className={label}>Name</label><input className={input} value={p.name} onChange={(e) => set("name", e.target.value)} /></div>
         <div><label className={label}>Price (USD)</label><input className={input} type="number" min={0} value={p.price} onChange={(e) => set("price", Number(e.target.value))} /></div>
@@ -355,7 +425,7 @@ function ProductForm({ initial, onDone }: { initial: ProductRow; onDone: () => v
         </div>)}
         <p className="mt-1 text-xs text-muted-foreground">Goes down with every order, comes back when an order is canceled or declined. At 0 it shows Sold out. 10 or less shows "Low stock".</p>
       </div>
-      <div>
+      {p.colors.length === 0 && <div>
         <label className={label}>Photos</label>
         <p className="mb-3 text-xs text-muted-foreground">Photo 1 is the card photo. The photo tagged <b>Back</b> (or photo 2) shows when hovering on the home page. Use the arrows to reorder.</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -393,10 +463,10 @@ function ProductForm({ initial, onDone }: { initial: ProductRow; onDone: () => v
             <input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
           </label>
         </div>
-      </div>
+      </div>}
       {err && <p className="text-sm text-primary">{err}</p>}
-      <div className="flex gap-3">
-        <button disabled={busy} onClick={save} className="btn btn-primary">{busy ? "Saving…" : "Save changes"}</button>
+      <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <button disabled={busy} onClick={save} className="btn btn-primary flex-1 sm:flex-none">{busy ? "Saving…" : "Save changes"}</button>
         <button onClick={onDone} className="btn btn-ghost">Cancel</button>
       </div>
     </div>

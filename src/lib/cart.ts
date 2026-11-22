@@ -1,5 +1,6 @@
 // Client-side cart store, saved in localStorage. No backend.
 import { useSyncExternalStore } from "react";
+import { suggestions } from "@/data/suggestions";
 import { bundles, finalPrice, getProduct, stockFor, type Product } from "@/data/products";
 
 export type Piece = { productId: string; color: string; size: string };
@@ -10,6 +11,8 @@ export type CartLine = {
   pieces: Piece[];
   qty: number;
   unitPrice: number;
+  /** Set when added from a "Complete the fit" suggestion at its special price. */
+  suggestionId?: string;
 };
 export type Customer = { name: string; first: string; father: string; family: string; phone: string; governorate: string; address: string; notes: string; company: string; area: string; branch: string; shipDetails: string };
 
@@ -34,6 +37,10 @@ const available = (p?: Product) => !!p && p.inStock && !p.comingSoon;
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 export function priceOf(line: Omit<CartLine, "unitPrice" | "key" | "qty">): number | null {
+  if (line.suggestionId) {
+    const sg = suggestions.find((x) => x.id === line.suggestionId && x.productId === line.pieces[0]?.productId);
+    if (sg?.price != null) return sg.price;
+  }
   if (line.kind === "bundle") return bundles.find((b) => b.id === line.bundleId)?.price ?? null;
   return (() => { const p = getProduct(line.pieces[0]?.productId ?? ""); return p ? finalPrice(p) : null; })();
 }
@@ -82,13 +89,37 @@ const defaultPiece = (p: Product, color?: string, size?: string): Piece => ({
   size: size ?? (p.sizes.length === 1 ? p.sizes[0] ?? "" : ""),
 });
 
+/** When the separate pieces of a bundle are all in the cart, swap them for the bundle at its price. */
+export function autoBundle(lines: CartLine[], makeKey: () => string = uid): { lines: CartLine[]; merged: string[] } {
+  let out = lines.map((l) => ({ ...l }));
+  const merged: string[] = [];
+  for (const b of bundles) {
+    if (b.productIds.length < 2) continue;
+    for (;;) {
+      const used: CartLine[] = [];
+      for (const id of b.productIds) {
+        const l = out.find((x) => x.kind === "single" && !x.suggestionId && x.qty > 0 && x.pieces[0]?.productId === id && !used.includes(x));
+        if (!l) break;
+        used.push(l);
+      }
+      if (used.length !== b.productIds.length) break;
+      used.forEach((l) => { l.qty -= 1; });
+      out.push({ key: makeKey(), kind: "bundle", bundleId: b.id, pieces: used.map((l) => ({ ...l.pieces[0]! })), qty: 1, unitPrice: b.price });
+      merged.push(b.name);
+    }
+    out = out.filter((l) => l.qty > 0);
+  }
+  return { lines: out, merged };
+}
+
 function addLine(line: Omit<CartLine, "key">) {
-  const sig = JSON.stringify([line.kind, line.bundleId, line.pieces]);
-  const existing = state.lines.find((l) => JSON.stringify([l.kind, l.bundleId, l.pieces]) === sig);
-  const lines = existing
+  const sig = JSON.stringify([line.kind, line.bundleId, line.pieces, line.suggestionId]);
+  const existing = state.lines.find((l) => JSON.stringify([l.kind, l.bundleId, l.pieces, l.suggestionId]) === sig);
+  const raw = existing
     ? state.lines.map((l) => (l === existing ? { ...l, qty: Math.min(10, l.qty + line.qty) } : l))
     : [...state.lines, { ...line, key: uid() }];
-  set({ lines, open: true, notices: [] });
+  const { lines, merged } = autoBundle(raw);
+  set({ lines, open: true, notices: [...new Set(merged)].map((n) => `These items form the ${n} bundle — the bundle price was applied.`) });
 }
 
 export const cart = {
@@ -96,15 +127,21 @@ export const cart = {
     if (!available(p)) return;
     addLine({ kind: "single", pieces: [defaultPiece(p, opts.color, opts.size)], qty: opts.qty ?? 1, unitPrice: finalPrice(p) });
   },
-  addBundle(bundleId: string) {
+  addBundle(bundleId: string, chosen?: { color?: string | undefined; size?: string | undefined }[]) {
     const b = bundles.find((x) => x.id === bundleId);
     if (!b) return;
     const prods = b.productIds.map(getProduct);
     if (prods.some((p) => !available(p))) return;
-    addLine({ kind: "bundle", bundleId, pieces: prods.map((p) => defaultPiece(p!)), qty: 1, unitPrice: b.price });
+    addLine({ kind: "bundle", bundleId, pieces: prods.map((p, i) => defaultPiece(p!, chosen?.[i]?.color, chosen?.[i]?.size)), qty: 1, unitPrice: b.price });
+  },
+  addSuggestion(suggestionId: string, p: Product, opts: { color?: string | undefined; size?: string | undefined } = {}) {
+    const sg = suggestions.find((x) => x.id === suggestionId);
+    if (!sg || !available(p)) return;
+    addLine({ kind: "single", suggestionId, pieces: [defaultPiece(p, opts.color, opts.size)], qty: 1, unitPrice: sg.price ?? finalPrice(p) });
   },
   setQty(key: string, qty: number) {
-    set({ lines: state.lines.map((l) => (l.key === key ? { ...l, qty: Math.max(1, Math.min(10, qty)) } : l)) });
+    const { lines, merged } = autoBundle(state.lines.map((l) => (l.key === key ? { ...l, qty: Math.max(1, Math.min(10, qty)) } : l)));
+    set({ lines, notices: [...new Set(merged)].map((n) => `These items form the ${n} bundle — the bundle price was applied.`) });
   },
   setPiece(key: string, index: number, patch: Partial<Piece>) {
     set({ lines: state.lines.map((l) => (l.key === key ? { ...l, pieces: l.pieces.map((pc, i) => (i === index ? { ...pc, ...patch } : pc)) } : l)) });
@@ -166,3 +203,16 @@ export const GOVERNORATES = [
   "Damascus", "Rif Dimashq", "Aleppo", "Homs", "Hama", "Latakia", "Tartus", "Daraa",
   "Idlib", "As-Suwayda", "Quneitra", "Deir ez-Zor", "Raqqa", "Al-Hasakah",
 ];
+
+/** Merge saved account cart lines into the current cart (no duplicates). */
+export function mergeAccountCart(saved: CartLine[]) {
+  if (!state.ready || !Array.isArray(saved) || saved.length === 0) return;
+  const sig = (l: CartLine) => JSON.stringify([l.kind, l.bundleId, l.pieces, l.suggestionId]);
+  const have = new Set(state.lines.map(sig));
+  const extra = saved.filter((l) => !have.has(sig(l))).map((l) => ({ ...l, key: uid() }));
+  if (!extra.length) return;
+  const v = validate([...state.lines, ...extra]);
+  set({ lines: v.lines, notices: v.notices });
+}
+export function subscribeCart(cb: () => void) { listeners.add(cb); return () => { listeners.delete(cb); }; }
+export const cartLines = () => (state.ready ? state.lines : null);

@@ -2,7 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cart } from "@/lib/cart";
 import { CURRENCY, DROP_ACTIVE, ORDERING_ENABLED, INSTAGRAM_URL, WHATSAPP_CHANNEL_URL } from "@/config";
-import { instaGallery, visibleDrops, customSections, banners, resolveImage, sectionAnchor, bundles, getProduct, products, sortByCategory, onSale, finalPrice, backImage, coverColor, type Product, type BannerPlacement, type BannerSize } from "@/data/products";
+import { instaGallery, visibleDrops, customSections, banners, resolveImage, sectionAnchor, bundles, getProduct, products, sortByCategory, onSale, finalPrice, backImage, coverColor, stockFor, type Product, type BannerPlacement, type BannerSize } from "@/data/products";
 import { DropsCarousel } from "./DropsCarousel";
 import { RatingStars } from "./RatingStars";
 import { FavoriteButton } from "./FavoriteButton";
@@ -22,7 +22,6 @@ function SectionHead({ eyebrow, title, link, sub }: { eyebrow?: string; title: s
         <h2 className="font-display text-3xl font-semibold uppercase tracking-tight md:text-5xl">{title}</h2>
         {sub && <p className="mt-2 text-sm text-muted-foreground">{sub}</p>}
       </div>
-      {link && <Link to="/shop" search={{ filter: link }} className="nav-link whitespace-nowrap hover:text-foreground">See all →</Link>}
     </div>
   );
 }
@@ -88,10 +87,8 @@ export function ProductCard({ p }: { p: Product }) {
             ))}
           </div>
         )}
-        {!soon && (available && (p.sizes.length <= 1) ? (
+        {!soon && (available ? (
           <button type="button" onClick={() => cart.addProduct(p, { color: shown?.name })} className="btn btn-primary mt-2 h-10 w-full text-[10px] sm:text-xs">Add to cart</button>
-        ) : available ? (
-          <Link to="/product/$id" params={{ id: p.id }} className="btn btn-primary mt-2 h-10 w-full text-[10px] sm:text-xs">Add to cart</Link>
         ) : (
           <button type="button" disabled className="btn btn-ghost mt-2 h-10 w-full text-[10px] opacity-50 sm:text-xs">Sold out</button>
         ))}
@@ -108,7 +105,7 @@ export function DropsSection() {
   return (
     <section id="drops" className={wrap}>
       <FadeUp>
-        <SectionHead eyebrow="Drops" title="Current drops" />
+        <SectionHead title="Drops" />
         <DropsCarousel />
       </FadeUp>
     </section>
@@ -241,6 +238,7 @@ export function BundlesSection() {
 
 function BundleModal({ id, onClose }: { id: string; onClose: () => void }) {
   const b = bundles.find((x) => x.id === id);
+  const [picks, setPicks] = useState<Record<number, string>>({});
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", k);
@@ -250,6 +248,7 @@ function BundleModal({ id, onClose }: { id: string; onClose: () => void }) {
   if (!b) return null;
   const items = b.productIds.map(getProduct).filter(Boolean) as Product[];
   const full = items.reduce((s, p) => s + p.price, 0);
+  const ready = items.every((p, i) => p.sizes.length <= 1 || !!picks[i]);
   return (
     <div className="fixed inset-0 z-[80] overflow-y-auto bg-background/80 backdrop-blur-sm" onClick={onClose} role="dialog" aria-modal="true" aria-label={b.name}>
       <div className="mx-auto my-8 w-[min(1100px,94vw)] border border-border bg-background p-5 sm:p-8" onClick={(e) => e.stopPropagation()}>
@@ -261,12 +260,32 @@ function BundleModal({ id, onClose }: { id: string; onClose: () => void }) {
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="btn btn-ghost h-10 w-10 px-0"><X className="h-4 w-4" /></button>
         </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-8 md:gap-x-5 lg:grid-cols-3">{items.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((p, i) => (
+            <div key={p.id + i} className="border border-border p-3">
+              <Link to="/product/$id" params={{ id: p.id }} className="group block">
+                <img src={p.images[0]} alt={p.name} loading="lazy" className="aspect-[4/5] w-full object-cover transition group-hover:opacity-90" />
+                <p className="mt-2 text-sm font-medium uppercase group-hover:underline">{p.name}</p>
+              </Link>
+              <p className="text-xs text-muted-foreground">Alone: {price(finalPrice(p))} · <Link to="/product/$id" params={{ id: p.id }} className="text-primary underline">Buy single</Link></p>
+              {p.sizes.length > 1 && (
+                <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Size for ${p.name}`}>
+                  {p.sizes.map((sz) => {
+                    const out = stockFor(p, sz) === 0;
+                    const on = picks[i] === sz;
+                    return <button key={sz} type="button" disabled={out} onClick={() => setPicks((x) => ({ ...x, [i]: sz }))}
+                      className={`h-9 min-w-10 border px-2 text-xs font-semibold uppercase ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"} ${out ? "cursor-not-allowed line-through opacity-40" : ""}`}>{sz}</button>;
+                  })}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
         <div className="mt-8">
           {!ORDERING_ENABLED ? (
             <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="btn btn-primary w-full">Order on Instagram</a>
           ) : items.every((p) => p.inStock && !p.comingSoon) ? (
-            <button type="button" onClick={() => { cart.addBundle(b.id); onClose(); }} className="btn btn-primary w-full">Add complete bundle — {price(b.price)}</button>
+            <button type="button" disabled={!ready} onClick={() => { cart.addBundle(b.id, items.map((p, i) => ({ size: p.sizes.length === 1 ? p.sizes[0] : picks[i] }))); onClose(); }} className="btn btn-primary w-full disabled:opacity-50">{ready ? `Add bundle to cart — ${price(b.price)}` : "Choose a size for each piece"}</button>
           ) : (
             <button type="button" disabled className="btn btn-ghost w-full opacity-50">Sold out</button>
           )}
@@ -295,8 +314,8 @@ export function CommunitySection() {
 }
 
 export function InstagramSection() {
-  const { enabled, title, posts } = instaGallery;
-  if (!enabled || posts.length === 0) return null;
+  const { title, posts } = instaGallery;
+  if (posts.length === 0) return null;
   return (
     <section id="instagram" className="mx-auto max-w-7xl px-5 py-16 md:px-8">
       <h2 className="mb-8 text-center font-display text-3xl font-semibold uppercase tracking-tight md:text-4xl">{title}</h2>

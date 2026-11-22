@@ -11,6 +11,7 @@ export type Coupon = {
   categories?: string[]; // empty = all; "bundle" counts bundles
   oncePerCustomer?: boolean; // needs sign-in
   customerIds?: number[]; // empty = everyone; set = only these signed-in customers
+  audience?: "all" | "members" | "guests"; // who can use it; default all
 };
 
 export type CouponLine = { category: string; qty: number; total: number };
@@ -28,6 +29,8 @@ export function applyCoupon(c: Coupon | undefined, ctx: CouponCtx): { discount: 
   const t = ctx.now.getTime();
   if (c.startsAt && t < new Date(c.startsAt).getTime()) return { error: "This code isn't active yet." };
   if (c.endsAt && t > new Date(c.endsAt).getTime()) return { error: "This code has expired." };
+  if (c.audience === "members" && ctx.customerId == null) return { error: "Sign in to your account to use this code." };
+  if (c.audience === "guests" && ctx.customerId != null) return { error: "This code is only for guest checkout." };
   if ((c.oncePerCustomer || c.customerIds?.length) && ctx.customerId == null) return { error: "Sign in to use this code." };
   if (c.customerIds?.length && !c.customerIds.includes(ctx.customerId!)) return { error: "This code isn't for your account." };
   if (c.oncePerCustomer && ctx.usedCodes.map((x) => x.toUpperCase()).includes(c.code.toUpperCase())) return { error: "You already used this code." };

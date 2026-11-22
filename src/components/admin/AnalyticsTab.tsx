@@ -141,7 +141,7 @@ export function AnalyticsTab() {
                   </defs>
                   <CartesianGrid stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="label" tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} minTickGap={18} />
-                  <YAxis tickFormatter={short} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} width={44} />
+                  <YAxis tickFormatter={(v) => `$${short(v)}`} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} width={44} />
                   <Tooltip content={<Tip unit="USD" />} cursor={{ stroke: "var(--primary)", strokeDasharray: "3 3" }} />
                   <Area type="monotone" dataKey="revenue" stroke="var(--primary)" strokeWidth={2.5} fill="url(#anRev)" />
                 </AreaChart>
@@ -217,5 +217,5 @@ function CardHead({ title, note }: { title: string; note?: string }) {
 
 function Tip({ active, payload, label, unit }: any) {
   if (!active || !payload?.length) return null;
-  return <div className="an-tip"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p><p className="text-sm font-semibold">{fmt(payload[0].value)} {unit}</p></div>;
+  return <div className="an-tip"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p><p className="text-sm font-semibold">{unit === "USD" ? `$${fmt(payload[0].value)}` : `${fmt(payload[0].value)} ${unit}`}</p></div>;
 }

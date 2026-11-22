@@ -50,15 +50,30 @@ const toLocal = (iso?: string | null) => { if (!iso) return ""; const d = new Da
 
 export function DropsTab() {
   const [list, setList] = useState<Drop[] | null>(null);
+  const [saved, setSaved] = useState<Drop[]>([]);
   const [edit, setEdit] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const { rows, load } = useProducts();
-  useEffect(() => { readSetting<Drop[]>("drops_json", []).then(setList); }, []);
+  // Pending product moves: product id -> drop name (or null = remove from drop). Applied only on Save.
+  const [moves, setMoves] = useState<Record<string, string | null>>({});
+  useEffect(() => { readSetting<Drop[]>("drops_json", []).then((d) => { setList(d); setSaved(d); }); }, []);
   if (!list) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
-  const save = async (next: Drop[]) => { setBusy(true); setMsg((await writeSetting("drops_json", next)) || "Saved."); setList(next); setBusy(false); };
-  const upd = (i: number, patch: Partial<Drop>) => setList(list.map((d, j) => (j === i ? { ...d, ...patch } : d)));
+  const dirty = JSON.stringify(list) !== JSON.stringify(saved) || Object.keys(moves).length > 0;
+  const dropOf = (p: P) => (p.id in moves ? moves[p.id] : p.type === "drop" ? p.drop_name : null);
+  const save = async () => {
+    setBusy(true); setMsg("");
+    for (const [id, drop] of Object.entries(moves)) {
+      const p = rows.find((r) => r.id === id); if (!p) continue;
+      await assign(p, !!drop, drop ? { drop } : {});
+    }
+    const err = await writeSetting("drops_json", list);
+    if (!err) { setSaved(list); setMoves({}); await load(); }
+    setMsg(err || "Saved."); setBusy(false);
+  };
+  const discard = () => { setList(saved); setMoves({}); setEdit(null); setMsg("Changes discarded."); };
+  const upd = (i: number, patch: Partial<Drop>) => { setMsg(""); setList(list.map((d, j) => (j === i ? { ...d, ...patch } : d))); };
   const upload = async (i: number, f?: File) => {
     if (!f) return;
     setBusy(true);
@@ -71,7 +86,7 @@ export function DropsTab() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-20">
       <button className="btn btn-primary" onClick={() => { setList([...list, { name: "New drop", tagline: "", cover: "", endsAt: null, archived: false }]); setEdit(list.length); }}>+ Add drop</button>
       {list.length === 0 && <p className="text-sm text-muted-foreground">No drops saved yet — the site is showing the sample drops. Add your first drop to replace them.</p>}
       {list.map((d, i) => (
@@ -82,12 +97,12 @@ export function DropsTab() {
               <p className="font-medium uppercase">{d.name}</p>
               <p className="text-xs text-muted-foreground">
                 {d.archived ? "Archived (hidden)" : dropClosed(d) ? "Closed (blurred)" : d.endsAt ? `Closes ${new Date(d.endsAt).toLocaleString()}` : "Live, no timer"}
-                {" · "}{rows.filter((p) => p.type === "drop" && p.drop_name === d.name).length} products
+                {" · "}{rows.filter((p) => dropOf(p) === d.name).length} products
               </p>
             </div>
             <button className="btn btn-ghost h-9 px-3 text-[10px]" onClick={() => setEdit(edit === i ? null : i)}>{edit === i ? "Close" : "Edit"}</button>
-            <button className="btn btn-ghost h-9 px-3 text-[10px]" onClick={() => save(list.map((x, j) => (j === i ? { ...x, archived: !x.archived } : x)))}>{d.archived ? "Unarchive" : "Archive"}</button>
-            <button className="btn btn-ghost h-9 px-3 text-[10px]" onClick={() => confirm(`Delete ${d.name}?`) && save(list.filter((_, j) => j !== i))}>Delete</button>
+            <button className="btn btn-ghost h-9 px-3 text-[10px]" onClick={() => upd(i, { archived: !d.archived })}>{d.archived ? "Unarchive" : "Archive"}</button>
+            <button className="btn btn-ghost h-9 px-3 text-[10px]" onClick={() => { setList(list.filter((_, j) => j !== i)); setEdit(null); }}>Delete</button>
           </div>
           {edit === i && (
             <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -101,15 +116,21 @@ export function DropsTab() {
                 </div>
               </div>
               <div className="md:col-span-2"><label className={label}>Drop products (tick to add to this drop)</label>
-                <ProductPicker rows={rows} isIn={(p) => p.type === "drop" && p.drop_name === d.name} onToggle={async (p, on) => { await assign(p, on, { drop: d.name }); await load(); await loadCatalog(true); }} />
+                <ProductPicker rows={rows} isIn={(p) => dropOf(p) === d.name} onToggle={(p, on) => { setMsg(""); setMoves({ ...moves, [p.id]: on ? d.name : null }); }} />
                 <p className="mt-1 text-[10px] text-muted-foreground">To upload a brand-new drop product, add it in Designs and choose type "drop" with this drop name.</p>
               </div>
-              <button disabled={busy} className="btn btn-primary md:col-span-2" onClick={() => save(list)}>Save drop</button>
             </div>
           )}
         </div>
       ))}
       {msg && <p className="text-sm text-primary">{msg}</p>}
+      {dirty && (
+        <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+          <span className="flex-1 text-xs text-muted-foreground">You have unsaved changes.</span>
+          <button disabled={busy} className="btn btn-ghost" onClick={discard}>Discard</button>
+          <button disabled={busy} className="btn btn-primary" onClick={save}>{busy ? "Saving…" : "Save changes"}</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -120,10 +141,28 @@ export function SectionsTab() {
   const [msg, setMsg] = useState("");
   const { rows, load } = useProducts();
   const [hidden, setHidden] = useState<string[]>([]);
-  useEffect(() => { readSetting<CustomSection[]>("sections_json", []).then(setList); readSetting<string[]>("hidden_sections_json", []).then(setHidden); }, []);
-  const toggleHidden = async (id: string) => { const n = hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id]; setHidden(n); setMsg((await writeSetting("hidden_sections_json", n)) || "Saved."); };
+  const [savedList, setSavedList] = useState<CustomSection[]>([]);
+  const [savedHidden, setSavedHidden] = useState<string[]>([]);
+  const [moves, setMoves] = useState<Record<string, string | null>>({});
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    readSetting<CustomSection[]>("sections_json", []).then((d) => { setList(d); setSavedList(d); });
+    readSetting<string[]>("hidden_sections_json", []).then((d) => { setHidden(d); setSavedHidden(d); });
+  }, []);
+  const toggleHidden = (id: string) => { setMsg(""); setHidden(hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id]); };
   if (!list) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  const save = async (next: CustomSection[]) => { setList(next); setMsg((await writeSetting("sections_json", next)) || "Saved."); };
+  const dirty = JSON.stringify(list) !== JSON.stringify(savedList) || JSON.stringify(hidden) !== JSON.stringify(savedHidden) || Object.keys(moves).length > 0;
+  const sectionOf = (p: P) => (p.id in moves ? moves[p.id] : p.type.startsWith("section:") ? p.type.slice(8) : null);
+  const save = (next: CustomSection[]) => { setMsg(""); setList(next); };
+  const commit = async () => {
+    setBusy(true);
+    for (const [id, sec] of Object.entries(moves)) { const p = rows.find((r) => r.id === id); if (p) await assign(p, !!sec, sec ? { section: sec } : {}); }
+    const e1 = await writeSetting("hidden_sections_json", hidden);
+    const e2 = await writeSetting("sections_json", list);
+    if (!e1 && !e2) { setSavedList(list); setSavedHidden(hidden); setMoves({}); await load(); }
+    setMsg(e1 || e2 || "Saved."); setBusy(false);
+  };
+  const discard = () => { setList(savedList); setHidden(savedHidden); setMoves({}); setMsg("Changes discarded."); };
   const move = (i: number, d: number) => { const n = [...list]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j]!, n[i]!]; save(n); };
   const upd = (i: number, patch: Partial<CustomSection>) => { setMsg(""); setList(list.map((x, j) => (j === i ? { ...x, ...patch } : x))); };
 
@@ -152,7 +191,7 @@ export function SectionsTab() {
             <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={s.showInNav} onChange={(e) => save(list.map((x, j) => (j === i ? { ...x, showInNav: e.target.checked } : x)))} /> In menu</label>
             <button type="button" className="btn btn-ghost h-8 px-2 text-[10px]" onClick={() => move(i, -1)}>↑</button>
             <button type="button" className="btn btn-ghost h-8 px-2 text-[10px]" onClick={() => move(i, 1)}>↓</button>
-            <button type="button" className="btn btn-ghost h-8 px-3 text-[10px]" onClick={() => confirm(`Remove section ${s.name}?`) && save(list.filter((_, j) => j !== i))}>Remove</button>
+            <button type="button" className="btn btn-ghost h-8 px-3 text-[10px]" onClick={() => save(list.filter((_, j) => j !== i))}>Remove</button>
           </summary>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div><label className={label}>Small top label (optional)</label><input className={input} value={s.eyebrow ?? ""} placeholder="e.g. Limited" onChange={(e) => upd(i, { eyebrow: e.target.value })} /></div>
@@ -161,13 +200,19 @@ export function SectionsTab() {
               <textarea className={`${input} h-auto min-h-28 py-2`} value={s.description ?? ""} placeholder="Tell customers about this section…" onChange={(e) => upd(i, { description: e.target.value })} />
             </div>
             <div className="md:col-span-2"><label className={label}>Products in this section (tick to add)</label>
-              <ProductPicker rows={rows} isIn={(p) => p.type === `section:${s.name}`} onToggle={async (p, on) => { await assign(p, on, { section: s.name }); await load(); await loadCatalog(true); }} />
+              <ProductPicker rows={rows} isIn={(p) => sectionOf(p) === s.name} onToggle={(p, on) => { setMsg(""); setMoves({ ...moves, [p.id]: on ? s.name : null }); }} />
             </div>
-            <button type="button" className="btn btn-primary md:col-span-2" onClick={() => save(list)}>Save section</button>
           </div>
         </details>
       ))}
       {msg && <p className="text-sm text-primary">{msg}</p>}
+      {dirty && (
+        <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+          <span className="flex-1 text-xs text-muted-foreground">You have unsaved changes.</span>
+          <button type="button" disabled={busy} className="btn btn-ghost" onClick={discard}>Discard</button>
+          <button type="button" disabled={busy} className="btn btn-primary" onClick={commit}>{busy ? "Saving…" : "Save changes"}</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -279,9 +324,8 @@ export function InstagramTab() {
   const updPost = (i: number, href: string) => stage({ posts: g.posts.map((p, j) => (j === i ? { ...p, href } : p)) });
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Photo row at the bottom of the homepage. Each photo can link to its Instagram post.</p>
+      <p className="text-sm text-muted-foreground">Photo row at the bottom of the homepage. Each photo can link to its Instagram post. To show or hide it, use the Sections tab.</p>
       <div className="flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={g.enabled} onChange={(e) => stage({ enabled: e.target.checked })} /> Show on website</label>
         <label className="btn btn-ghost inline-flex cursor-pointer">{busy ? "Uploading…" : "+ Add photos"}<input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} /></label>
         <button className="btn btn-primary disabled:opacity-50" disabled={busy} onClick={save}>Save changes</button>
       </div>

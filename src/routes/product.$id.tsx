@@ -66,7 +66,7 @@ function ProductView() {
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10 md:py-16">
-      <Link to="/shop" search={{ filter: "all", sort: "newest" }} className="nav-link">← Back to shop</Link>
+      <Link to="/" hash="drops" className="nav-link">← Back to shop</Link>
       <div className="mt-6 grid gap-10 md:grid-cols-2">
         <div>
           <div className="glass relative aspect-[4/5] overflow-hidden border border-border">
@@ -100,14 +100,14 @@ function ProductView() {
             )}
           </div>
 
-          <div>
+          {p.colors.length > 0 && <div>
             <p className="nav-link mb-3">Color — <span className="text-foreground">{color}</span></p>
             <div className="flex gap-2">
               {p.colors.map((c) => (
                 <button key={c.name} title={c.name} aria-label={c.name} onClick={() => pickColor(c.name)} className={`swatch h-9 w-9 ${c.name === color ? "swatch-on" : ""} ${c.soldOut ? "opacity-40" : ""}`} style={{ background: c.hex }} />
               ))}
             </div>
-          </div>
+          </div>}
 
           <div>
             <div className="mb-3 flex items-center justify-between">

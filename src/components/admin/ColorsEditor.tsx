@@ -54,7 +54,7 @@ export function ColorsEditor({ colors, sizes, onChange }: { colors: Color[]; siz
             <button type="button" onClick={() => onChange(colors.filter((_, j) => j !== i))} className="btn btn-ghost h-10 shrink-0">×</button>
           </div>
           <div>
-            <p className="mb-1 text-xs text-muted-foreground">Photos for this color (first photo = card photo; tag each angle so customers see Front, Back, Close-up…)</p>
+            <p className="mb-1 text-xs text-muted-foreground">Photos for this color (first photo = card photo, Back photo shows on hover). Remove all colors to use plain photos instead.</p>
             <div className="flex flex-wrap gap-2">
               {(c.images ?? []).map((src, k) => (
                 <div key={k} className="w-28">

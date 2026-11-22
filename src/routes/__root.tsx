@@ -20,6 +20,7 @@ import { CartDrawer } from "@/components/site/CartDrawer";
 import { NotFoundView } from "@/components/site/NotFoundView";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { startCartSync } from "@/lib/cart-sync";
 
 function NotFoundComponent() {
   return <NotFoundView />;
@@ -106,6 +107,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => startCartSync(), []);
 
   return (
     <QueryClientProvider client={queryClient}>

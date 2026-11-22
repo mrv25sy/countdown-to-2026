@@ -293,7 +293,7 @@ GRANT EXECUTE ON FUNCTION public.order_statuses(uuid[]), public.cancel_order(tex
 CREATE OR REPLACE FUNCTION public.verify_order_total() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
-  it jsonb; c jsonb; cats jsonb;
+  it jsonb; c jsonb; cats jsonb; sg jsonb;
   unit numeric; qty int; cat text;
   subtotal numeric := 0; elig_items int := 0; elig_total numeric := 0; all_items int := 0;
   discount numeric := 0; code text; cust int; expected numeric;
@@ -308,6 +308,20 @@ BEGIN
     ELSE
       SELECT CASE WHEN sale_price IS NOT NULL AND sale_price < price THEN sale_price ELSE price END, category
         INTO unit, cat FROM products WHERE id = it->'pieces'->0->>'productId';
+      IF it->>'suggestionId' IS NOT NULL AND unit IS NOT NULL THEN
+        SELECT e INTO sg FROM store_settings s, jsonb_array_elements(s.value::jsonb) e
+          WHERE s.key = 'suggestions_json' AND e->>'id' = it->>'suggestionId'
+            AND e->>'productId' = it->'pieces'->0->>'productId'
+            AND COALESCE((e->>'active')::boolean, false) LIMIT 1;
+        IF sg IS NOT NULL AND sg->>'price' IS NOT NULL AND (sg->>'price')::numeric > 0
+           AND (sg->>'price')::numeric < unit
+           AND EXISTS (SELECT 1 FROM jsonb_array_elements(NEW.items) o, jsonb_array_elements(o->'pieces') pc
+                       WHERE o->>'kind' IN ('single','bundle') AND o->>'suggestionId' IS NULL
+                         AND (sg->'triggerIds') ? (pc->>'productId')) THEN
+          unit := (sg->>'price')::numeric;
+        END IF;
+        sg := NULL;
+      END IF;
     END IF;
     IF unit IS NULL THEN RAISE EXCEPTION 'PRICE_MISMATCH: unknown item'; END IF;
     subtotal := subtotal + unit * qty;
@@ -326,6 +340,8 @@ BEGIN
     IF auth.uid() IS NOT NULL THEN
       cust := (('x' || substr(replace(auth.uid()::text, '-', ''), 1, 8))::bit(32)::bigint & 4294967295) % 90000 + 10000;
     END IF;
+    IF c->>'audience' = 'members' AND auth.uid() IS NULL THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
+    IF c->>'audience' = 'guests' AND auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
     IF jsonb_array_length(COALESCE(c->'customerIds', '[]')) > 0 AND (cust IS NULL OR NOT (c->'customerIds') @> to_jsonb(cust)) THEN
       RAISE EXCEPTION 'COUPON_INVALID';
     END IF;

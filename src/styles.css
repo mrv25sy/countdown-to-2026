@@ -127,6 +127,7 @@
 @layer base {
   * { border-color: var(--color-border); }
   html { scroll-behavior: smooth; }
+  section[id] { scroll-margin-top: 5rem; }
   body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 }
 
@@ -362,3 +363,13 @@ input[type="file"] { max-width: 100%; }
 /* Color swatches: plain dot; selected = gap + white ring */
 .swatch { display: inline-block; border-radius: 9999px; box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 15%, transparent); transition: box-shadow .2s; }
 .swatch-on { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--foreground); }
+
+/* Promo popup */
+.promo-card { background: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--primary) 18%, transparent), transparent 60%), color-mix(in oklab, var(--background) 88%, transparent); backdrop-filter: blur(20px); }
+.promo-headline { background: linear-gradient(180deg, var(--foreground), color-mix(in oklab, var(--foreground) 55%, transparent)); background-clip: text; color: transparent; }
+.promo-dot { box-shadow: 0 0 10px var(--primary); animation: led-blink 1.4s infinite; }
+.promo-cta { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; height: 3.25rem; border-radius: 999px; font-family: var(--font-display); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .25em; color: var(--primary-foreground); background: linear-gradient(110deg, var(--primary), color-mix(in oklab, var(--primary) 60%, var(--foreground)), var(--primary)); background-size: 200% 100%; animation: promo-grad 3s linear infinite; box-shadow: 0 12px 30px -10px var(--primary); transition: transform .2s, box-shadow .2s; }
+.promo-cta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--primary-foreground) 45%, transparent) 50%, transparent 70%); transform: translateX(-100%); animation: promo-sheen 2.6s ease-in-out infinite; }
+.promo-cta:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -10px var(--primary); }
+@keyframes promo-grad { to { background-position: -200% 0; } }
+@keyframes promo-sheen { 0%, 40% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
