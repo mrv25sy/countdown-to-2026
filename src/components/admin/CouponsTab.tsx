@@ -14,16 +14,26 @@ export function CouponsTab() {
   const [ids, setIds] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
+  const [saved, setSaved] = useState<Coupon[]>([]);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     storeClient.from("store_settings").select("value").eq("key", "coupons_json").maybeSingle().then(({ data }) => {
-      try { setList(data?.value ? JSON.parse(data.value) : []); } catch { setList([]); }
+      let l: Coupon[] = [];
+      try { l = data?.value ? JSON.parse(data.value) : []; } catch { /* ignore */ }
+      setList(l); setSaved(l);
     });
   }, []);
-  const persist = async (next: Coupon[]) => {
-    const { error } = await storeClient.from("store_settings").upsert({ key: "coupons_json", value: JSON.stringify(next), updated_at: new Date().toISOString() });
+  // Changes are staged locally; nothing reaches the website until "Save changes".
+  const persist = (next: Coupon[]) => { setList(next); setMsg(""); };
+  const dirty = JSON.stringify(list) !== JSON.stringify(saved);
+  const commit = async () => {
+    setBusy(true);
+    const { error } = await storeClient.from("store_settings").upsert({ key: "coupons_json", value: JSON.stringify(list), updated_at: new Date().toISOString() });
+    setBusy(false);
     if (error) return setMsg("Couldn't save: " + error.message);
-    setList(next); setMsg("Saved ✓");
+    setSaved(list); setMsg("Saved ✓");
   };
+  const discard = () => { setList(saved); setMsg("Changes discarded."); };
   const save = () => {
     const code = f.code.trim().toUpperCase().replace(/\s/g, "");
     if (!code) return setMsg("Type a code first.");
@@ -45,7 +55,7 @@ export function CouponsTab() {
   ].filter(Boolean).join(" · ");
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-20">
       <div className="space-y-4 border border-border p-4 sm:p-5">
         <h2 className="nav-link">{editing ? `Edit ${editing}` : "New coupon"}</h2>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -75,7 +85,7 @@ export function CouponsTab() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.active} onChange={(e) => set("active", e.target.checked)} /> Active</label>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button onClick={save} className="btn btn-primary h-10">{editing ? "Save coupon" : "Create coupon"}</button>
+          <button onClick={save} className="btn btn-primary h-10">{editing ? "Update coupon" : "Add coupon"}</button>
           {editing && <button onClick={() => { setEditing(null); setF(blank); setIds(""); }} className="btn btn-ghost h-10">Cancel</button>}
           <span className="text-sm text-muted-foreground">{msg}</span>
         </div>
@@ -100,6 +110,13 @@ export function CouponsTab() {
           );
         })}
       </div>
+      {dirty && (
+        <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+          <span className="flex-1 text-xs text-muted-foreground">You have unsaved changes.</span>
+          <button disabled={busy} className="btn btn-ghost" onClick={discard}>Discard</button>
+          <button disabled={busy} className="btn btn-primary" onClick={commit}>{busy ? "Saving…" : "Save changes"}</button>
+        </div>
+      )}
     </div>
   );
 }

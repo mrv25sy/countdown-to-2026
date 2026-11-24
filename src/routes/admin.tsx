@@ -180,7 +180,15 @@ function ProductsTab() {
   useEffect(() => { load(); }, []);
   const after = async () => { await load(); await loadCatalog(true); };
 
-  const setStatus = async (p: ProductRow, st: string) => { await supabase.from("products").update(statusFields(st)).eq("id", p.id); after(); };
+  // Stock changes are staged and only written when "Save changes" is pressed.
+  const [pending, setPending] = useState<Record<string, string>>({});
+  const [savingSt, setSavingSt] = useState(false);
+  const setStatus = (p: ProductRow, st: string) => setPending((m) => { const n = { ...m }; if (st === statusOf(p)) delete n[p.id]; else n[p.id] = st; return n; });
+  const saveStatuses = async () => {
+    setSavingSt(true);
+    for (const [id, st] of Object.entries(pending)) await supabase.from("products").update(statusFields(st)).eq("id", id);
+    setPending({}); setSavingSt(false); after();
+  };
   const remove = async (p: ProductRow) => { if (!confirm(`Remove ${p.name}?`)) return; await supabase.from("products").delete().eq("id", p.id); after(); };
 
   const [q, setQ] = useState("");
@@ -223,7 +231,7 @@ function ProductsTab() {
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {shown.map((p) => {
-            const st = statusOf(p);
+            const st = pending[p.id] ?? statusOf(p);
             const onSale = p.sale_price != null && p.sale_price < p.price;
             return (
               <div key={p.id} className="glass group flex flex-col overflow-hidden border border-border transition hover:border-primary">
@@ -254,6 +262,13 @@ function ProductsTab() {
         <summary className="cursor-pointer text-sm font-semibold uppercase">Category order on the shop</summary>
         <div className="mt-4"><CategoryOrderEditor /></div>
       </details>
+      {Object.keys(pending).length > 0 && (
+        <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+          <span className="flex-1 text-xs text-muted-foreground">{Object.keys(pending).length} stock change(s) not saved.</span>
+          <button disabled={savingSt} className="btn btn-ghost" onClick={() => setPending({})}>Discard</button>
+          <button disabled={savingSt} className="btn btn-primary" onClick={saveStatuses}>{savingSt ? "Saving…" : "Save changes"}</button>
+        </div>
+      )}
     </div>
   );
 }
