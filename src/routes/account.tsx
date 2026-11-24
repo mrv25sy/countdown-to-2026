@@ -136,7 +136,7 @@ function AuthForm() {
   const back = () => `${window.location.origin}/account`;
   const google = async () => {
     setMsg("");
-    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: back() } });
+    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: back(), queryParams: { prompt: "select_account" } } });
     if (error) setMsg(/not enabled|unsupported/i.test(error.message) ? "Google sign-in isn't turned on yet." : error.message);
   };
   const forgot = async () => {
@@ -339,30 +339,34 @@ function Profile({ session }: { session: Session }) {
   const initials = (p.full_name || session.user.email || "?").slice(0, 1).toUpperCase();
   return (
     <div className="space-y-8">
-      <section className="border border-border bg-foreground p-6 text-background">
-        <h1 className="font-display text-3xl font-bold uppercase">Welcome back{p.full_name ? `, ${p.full_name.split(" ")[0]}` : ""}!</h1>
-        <p className="mt-1 text-sm opacity-80">Ready to shop the latest drop?</p>
-        <Link to="/" hash="drops" className="mt-4 inline-block bg-primary px-5 py-2.5 text-sm font-semibold uppercase text-primary-foreground">Shop now</Link>
-      </section>
-      {!p.phone && (
-        <p className="border border-primary/50 bg-primary/10 p-4 text-sm">📱 Add your phone number for 1-tap checkout &amp; delivery updates — it also links any orders you placed as a guest.</p>
-      )}
-      <section className="flex items-center gap-5 border border-border p-5">
-        <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-2xl font-bold">
-          {p.avatar_url ? <img src={p.avatar_url} alt="Profile photo" className="h-full w-full object-cover" /> : initials}
-        </div>
-        <div className="min-w-0">
-          <p className="truncate font-semibold">{p.full_name || "Your name"} <span className="ml-1 bg-primary px-1.5 py-0.5 font-mono text-[11px] text-primary-foreground">#{customerNumber(uid)}</span></p>
-          <p className="truncate text-sm text-muted-foreground">{session.user.email?.endsWith("@phone.vice-store.com") ? session.user.email.split("@")[0] : session.user.email}</p>
-          <p className="text-xs text-muted-foreground">Your customer number — share it with us for personal offers.</p>
-          <label className="mt-2 inline-block cursor-pointer text-sm text-primary underline">
-            {uploading ? "Uploading…" : p.avatar_url ? "Change photo" : "Add photo"}
+      <section className="flex flex-col gap-6 border border-border bg-foreground p-6 text-background sm:flex-row sm:items-center sm:p-8">
+        <div className="relative h-24 w-24 shrink-0">
+          <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-primary bg-muted text-3xl font-bold text-foreground">
+            {p.avatar_url ? <img src={p.avatar_url} alt="Profile photo" className="h-full w-full object-cover" /> : initials}
+          </div>
+          <label className="absolute -bottom-1 -right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-primary text-sm text-primary-foreground shadow transition hover:scale-110" title={p.avatar_url ? "Change photo" : "Add photo"}>
+            {uploading ? "…" : "✎"}
             <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadAvatar(f); e.target.value = ""; }} />
           </label>
         </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs uppercase tracking-[.25em] opacity-60">Member #{customerNumber(uid)}</p>
+          <h1 className="mt-1 truncate font-display text-3xl font-bold uppercase sm:text-4xl">Welcome back{p.full_name ? `, ${p.full_name.split(" ")[0]}` : ""}</h1>
+          <p className="mt-1 truncate text-sm opacity-70">{session.user.email?.endsWith("@phone.vice-store.com") ? session.user.email.split("@")[0] : session.user.email}</p>
+        </div>
+        <Link to="/" hash="drops" className="self-start bg-primary px-6 py-3 text-sm font-semibold uppercase text-primary-foreground transition hover:-translate-y-0.5 hover:shadow-lg sm:self-center">Shop now</Link>
       </section>
-      <section className="space-y-3 border border-border p-5">
+      {!p.phone && (
+        <div className="flex items-start gap-4 border-l-4 border-primary bg-muted p-4">
+          <div className="flex-1">
+            <p className="text-sm font-semibold">Complete your profile</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">Add a mobile number to enable faster checkout, receive delivery updates, and connect previous guest orders to your account.</p>
+          </div>
+        </div>
+      )}
+      <section className="space-y-3 border border-border p-6">
         <h2 className="nav-link">My details</h2>
+        <p className="text-xs text-muted-foreground">Your customer number #{customerNumber(uid)} — share it with us for personal offers.</p>
         <input className={input} placeholder="Full name" value={p.full_name} onChange={(e) => setP({ ...p, full_name: e.target.value })} />
         <input className={input} type="tel" inputMode="tel" maxLength={16} placeholder="Phone (09… or +963 9…)" value={p.phone} onChange={(e) => setP({ ...p, phone: e.target.value.replace(/[^\d+ ]/g, "") })} />
         <select className={input} value={p.governorate} onChange={(e) => setP({ ...p, governorate: e.target.value })}>
