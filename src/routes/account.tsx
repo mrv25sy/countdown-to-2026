@@ -323,7 +323,7 @@ function Profile({ session }: { session: Session }) {
     setTimeout(() => setSaved(""), failed ? 6000 : 2000);
   };
   const uploadAvatar = async (file: File) => {
-    if (!file.type.startsWith("image/")) return setSaved("Please choose an image.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return setSaved("Please choose a JPG, PNG or WebP image.");
     if (file.size > 5 * 1024 * 1024) return setSaved("Photo must be under 5MB.");
     setUploading(true);
     const path = `avatars/${uid}/${Date.now()}.${file.name.split(".").pop() || "jpg"}`;
@@ -346,7 +346,7 @@ function Profile({ session }: { session: Session }) {
           </div>
           <label className="absolute -bottom-1 -right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-primary text-sm text-primary-foreground shadow transition hover:scale-110" title={p.avatar_url ? "Change photo" : "Add photo"}>
             {uploading ? "…" : "✎"}
-            <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadAvatar(f); e.target.value = ""; }} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadAvatar(f); e.target.value = ""; }} />
           </label>
         </div>
         <div className="min-w-0 flex-1">
