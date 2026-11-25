@@ -2,19 +2,18 @@ import { useEffect, useState } from "react";
 import { storeClient } from "@/lib/store-client";
 import type { Coupon } from "@/lib/coupons";
 
-let cache: Promise<Coupon[]> | null = null;
-const loadCoupons = () =>
-  (cache ??= Promise.resolve(
-    storeClient.from("store_settings").select("value").eq("key", "coupons_json").maybeSingle(),
-  ).then(({ data }) => {
-    try { return data?.value ? (JSON.parse(data.value) as Coupon[]) : []; } catch { return []; }
-  }));
+const cache = new Map<string, Promise<Coupon | undefined>>();
+export const lookupCoupon = (code: string) => {
+  const k = code.trim().toUpperCase();
+  if (!cache.has(k)) cache.set(k, Promise.resolve((storeClient as any).rpc("get_coupon", { p_code: k })).then(({ data }: any) => (data ?? undefined) as Coupon | undefined).catch(() => undefined));
+  return cache.get(k)!;
+};
 
 /** Big, easy-to-copy coupon ticket shown inside inbox messages. */
 export function CouponCard({ code }: { code: string }) {
   const [c, setC] = useState<Coupon | undefined>();
   const [copied, setCopied] = useState(false);
-  useEffect(() => { void loadCoupons().then((all) => setC(all.find((x) => x.code.toUpperCase() === code.toUpperCase()))); }, [code]);
+  useEffect(() => { void lookupCoupon(code).then(setC); }, [code]);
   const copy = () => { void navigator.clipboard?.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   const fmt = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const info: string[] = [];

@@ -177,10 +177,8 @@ export function CartDrawer() {
     setCouponMsg("");
     const code = couponIn.trim().toUpperCase();
     if (!code) return;
-    const { data } = await storeClient.from("store_settings").select("value").eq("key", "coupons_json").maybeSingle();
-    let list: Coupon[] = [];
-    try { list = data?.value ? JSON.parse(data.value) : []; } catch { /* ignore */ }
-    const c = list.find((x) => x.code.toUpperCase() === code);
+    const { data } = await (storeClient as any).rpc("get_coupon", { p_code: code });
+    const c = (data ?? undefined) as Coupon | undefined;
     const { data: u } = await supabase.auth.getUser();
     let id: number | null = null; let used: string[] = [];
     if (u.user) {
