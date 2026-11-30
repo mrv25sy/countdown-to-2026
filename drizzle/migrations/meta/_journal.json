@@ -71,6 +71,13 @@
       "when": 1791873184712,
       "tag": "0009_verify_order_total",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791873185712,
+      "tag": "0010_admin_requires_verified_email",
+      "breakpoints": true
     }
   ]
 }
