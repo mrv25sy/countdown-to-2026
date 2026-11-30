@@ -35,7 +35,6 @@ BEGIN
     IF c->>'startsAt' IS NOT NULL AND now() < (c->>'startsAt')::timestamptz THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
     IF c->>'endsAt' IS NOT NULL AND now() > (c->>'endsAt')::timestamptz THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
     IF c->>'audience' = 'members' AND auth.uid() IS NULL THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
-    IF c->>'audience' = 'guests' AND auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
     IF auth.uid() IS NOT NULL THEN
       cust := (('x' || substr(replace(auth.uid()::text, '-', ''), 1, 8))::bit(32)::bigint & 4294967295) % 90000 + 10000;
     END IF;

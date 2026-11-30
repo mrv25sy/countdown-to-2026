@@ -52,7 +52,6 @@ BEGIN
       cust := (('x' || substr(replace(auth.uid()::text, '-', ''), 1, 8))::bit(32)::bigint & 4294967295) % 90000 + 10000;
     END IF;
     IF c->>'audience' = 'members' AND auth.uid() IS NULL THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
-    IF c->>'audience' = 'guests' AND auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'COUPON_INVALID'; END IF;
     IF jsonb_array_length(COALESCE(c->'customerIds', '[]')) > 0 AND (cust IS NULL OR NOT (c->'customerIds') @> to_jsonb(cust)) THEN
       RAISE EXCEPTION 'COUPON_INVALID';
     END IF;

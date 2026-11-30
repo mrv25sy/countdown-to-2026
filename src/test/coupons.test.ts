@@ -17,5 +17,10 @@ describe("coupons", () => {
   it("category only", () => expect(applyCoupon({ ...base, categories: ["hoodie"] }, ctx).discount).toBe(40));
   it("once per customer", () => expect(applyCoupon({ ...base, oncePerCustomer: true }, { ...ctx, usedCodes: ["vip20"] }).error).toBeTruthy());
   it("locked to customer ids", () => expect(applyCoupon({ ...base, customerIds: [99999] }, ctx).error).toBeTruthy());
+  it("members-only needs sign-in", () => expect(applyCoupon({ ...base, audience: "members" }, { ...ctx, customerId: null }).error).toBeTruthy());
+  it("everyone coupon works for guests and members", () => {
+    expect(applyCoupon({ ...base, audience: "all" }, { ...ctx, customerId: null }).discount).toBe(60);
+    expect(applyCoupon({ ...base, audience: "all" }, ctx).discount).toBe(60);
+  });
   it("message targets round-trip", () => expect(unpackTag(packTag("Offer", [12345, 67890], "VIP20"))).toEqual({ tag: "Offer", to: [12345, 67890], coupon: "VIP20" }));
 });

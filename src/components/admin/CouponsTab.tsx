@@ -48,7 +48,7 @@ export function CouponsTab() {
     c.type === "percent" ? `${c.value}% off` : `${c.value} off`,
     c.categories?.length ? CATS.filter(([k]) => c.categories!.includes(k)).map(([, l]) => l).join(", ") + " only" : "all products",
     c.minItems ? `${c.minItems}+ items` : "", c.minSpend ? `min spend ${c.minSpend}` : "",
-    c.audience === "members" ? "signed-in only" : c.audience === "guests" ? "guests only" : "",
+    c.audience === "members" ? "signed-in only" : "",
     c.oncePerCustomer ? "once per customer" : "",
     c.customerIds?.length ? `only ${c.customerIds.map((i) => "#" + i).join(", ")}` : "",
     c.startsAt ? `from ${new Date(c.startsAt).toLocaleString()}` : "", c.endsAt ? `until ${new Date(c.endsAt).toLocaleString()}` : "",
@@ -68,7 +68,7 @@ export function CouponsTab() {
           <div><span className={label}>Min. items in cart</span><input className={input} type="number" min={0} placeholder="e.g. 2" value={f.minItems ?? ""} onChange={(e) => set("minItems", e.target.value ? Number(e.target.value) : undefined)} /></div>
           <div><span className={label}>Min. spend</span><input className={input} type="number" min={0} placeholder="optional" value={f.minSpend ?? ""} onChange={(e) => set("minSpend", e.target.value ? Number(e.target.value) : undefined)} /></div>
           <div><span className={label}>Who can use it</span>
-            <select className={input} value={f.audience ?? "all"} onChange={(e) => set("audience", e.target.value as Coupon["audience"])}><option value="all">Everyone (signed in + guests)</option><option value="members">Signed-in users only</option><option value="guests">Guests only (signed out)</option></select></div>
+            <select className={input} value={f.audience ?? "all"} onChange={(e) => set("audience", e.target.value as Coupon["audience"])}><option value="all">Everyone (signed in + guests)</option><option value="members">Signed-in users only</option></select></div>
           <div className="sm:col-span-2"><span className={label}>Only for customer numbers (optional)</span><input className={input} placeholder="#48213, #10422 — empty = everyone" value={ids} onChange={(e) => setIds(e.target.value)} /></div>
         </div>
         <div>
