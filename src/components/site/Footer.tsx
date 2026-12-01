@@ -25,6 +25,7 @@ export function Footer({ hideInfo = false }: { hideInfo?: boolean }) {
         <Logo className="h-9 w-5 shrink-0" />
         <div className="flex gap-8">
           <Link to="/shipping" className="nav-link">Shipping</Link>
+          <Link to="/privacy" className="nav-link">Privacy</Link>
           <a href={WHATSAPP_CHAT} target="_blank" rel="noopener noreferrer" className="nav-link">Customer Support</a>
         </div>
         <div className="flex gap-3">
