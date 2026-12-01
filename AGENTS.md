@@ -18,3 +18,5 @@
 - All store data and store sign-in (products, orders, profiles, favourites, admin) go through src/lib/store-client.ts, which targets the owner's original database; the Cloud instance holds none of the store tables or accounts.
 - Dashboard-managed drops and custom homepage sections are JSON values in store_settings (drops_json, sections_json), loaded by loadCatalog; avoids schema changes on the owner-managed database.
 - Product ratings live in product_ratings (one row per user+product, RLS own-write); loaded once client-side and shared by all star widgets.
+
+- Admin payment receipts gallery (ReceiptsTab) reads receipts from orders.items (kind "receipt"); access relies on orders RLS (admin-only read), never a client check alone.
