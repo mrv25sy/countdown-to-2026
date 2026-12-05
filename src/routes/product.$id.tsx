@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { CURRENCY, INSTAGRAM_URL, ORDERING_ENABLED, PHONE_NUMBER, WHATSAPP_CHANNEL_URL } from "@/config";
@@ -51,6 +52,7 @@ function ProductView() {
   const [qty, setQty] = useState(1);
   const [guide, setGuide] = useState(false);
   const [guides, setGuides] = useState<SizeGuide[]>([]);
+  useEffect(() => { if (!guide) return; const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, [guide]);
   useEffect(() => { loadSizeGuides().then(setGuides).catch(() => setGuides([])); }, []);
   const sizeGuide = guideFor(guides, p.id, p.category);
   const [sizeErr, setSizeErr] = useState(false);
@@ -173,7 +175,7 @@ function ProductView() {
         </section>
       )}
 
-      {guide && sizeGuide && (
+      {guide && sizeGuide && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-5 backdrop-blur-sm" onClick={() => setGuide(false)}>
           <div role="dialog" aria-label="Size guide" className="glass max-h-[90vh] w-full max-w-md overflow-y-auto border border-border p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-5 flex items-center justify-between">
@@ -189,7 +191,8 @@ function ProductView() {
             {sizeGuide.fitNote && <p className="mt-4 text-xs text-muted-foreground"><span className="font-semibold uppercase tracking-wider text-foreground">Fit · </span>{sizeGuide.fitNote}</p>}
             {sizeGuide.howToMeasure && <p className="mt-2 text-xs text-muted-foreground"><span className="font-semibold uppercase tracking-wider text-foreground">How to measure · </span>{sizeGuide.howToMeasure}</p>}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
